@@ -1,0 +1,71 @@
+# SQLite schema
+
+Each attempt gets one row in `runs`. When the runner knows the Backlog SSH URL, it also saves a row in `sources` so the dashboard can retry a failed attempt.
+
+The runner and dashboard share `runs.db` in the working directory by default. Set `RUNS_DB` to the same absolute path in both processes to use another file. [history.Open](../internal/history/history.go) creates missing tables at startup.
+
+## Relationships
+
+```mermaid
+erDiagram
+    runs ||--o| sources : "has an optional source"
+    runs {
+        INTEGER id PK
+        TEXT repo
+        TEXT branch
+        TEXT sha
+        INTEGER started
+        INTEGER finished
+        TEXT status
+        TEXT output
+    }
+    sources {
+        INTEGER run_id PK
+        TEXT url
+    }
+```
+
+The application pairs `sources.run_id` with `runs.id`. The primary key limits each run to one source. SQLite has no foreign key constraint on this relationship.
+
+## Columns
+
+| Column | Meaning |
+| --- | --- |
+| `runs.id` | SQLite-generated run number shown in the dashboard. |
+| `runs.repo` | Project key and repository name, such as `DEMO/app`. |
+| `runs.branch` | Branch name, such as `main`. |
+| `runs.sha` | Full commit SHA selected for this attempt. |
+| `runs.started` | Start time in Unix milliseconds. |
+| `runs.finished` | End time in Unix milliseconds. Stays `NULL` until the runner records completion. |
+| `runs.status` | The runner starts with `running` and finishes with `passed`, `failed`, or `skipped` (no workflow file). |
+| `runs.output` | Combined log, initially empty. The runner keeps the first 1 MiB and appends a marker when the limit is reached. |
+| `sources.run_id` | ID of the attempt that uses this source. |
+| `sources.url` | Backlog SSH clone URL, such as `demo@demo.git.backlog.com:/DEMO/app.git`. |
+
+The [dashboard](../internal/dashboard/logs.go) groups the stored log into jobs and steps when you open a run. Both views use the same log.
+
+## What happens on retry?
+
+[Retry](../internal/ci/retry.go) requires a failed run with a saved source. It rejects a retry if the same repository label, branch and SHA already have a running attempt.
+
+For example, retrying run #12 might create run #13. The new attempt copies the repository, branch, SHA and SSH URL in one transaction. It gets its own timestamps, status and log. Run #12 keeps its original result. The schema does not store a parent run ID.
+
+## Table definitions
+
+```sql
+CREATE TABLE IF NOT EXISTS runs (
+    id       INTEGER PRIMARY KEY,
+    repo     TEXT,
+    branch   TEXT,
+    sha      TEXT,
+    started  INTEGER,
+    finished INTEGER,
+    status   TEXT,
+    output   TEXT DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS sources (
+    run_id INTEGER PRIMARY KEY,
+    url    TEXT NOT NULL
+);
+```

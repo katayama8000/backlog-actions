@@ -28,7 +28,7 @@ flowchart TB
 
 - **Webhook** is the message Backlog sends when a push happens. It contains commit IDs. The worker downloads the code separately.
 - **act** reads the workflow file and asks Docker to run the steps. The worker captures the output and exit code.
-- **SQLite** keeps the run history after the worker stops. The dashboard can show a saved run even when the worker is offline.
+- **[SQLite](DATABASE.md)** keeps the run history after the worker stops. The dashboard can show a saved run even when the worker is offline.
 
 > **Which mode am I running?** By default, `docker compose up --build` starts a notification logger and the dashboard. Automatic builds require [serve mode](../README.md#trigger-a-trusted-build-from-a-project-webhook). A [manual run](../README.md#run-a-trusted-backlog-git-commit-manually) starts at commit verification and bypasses the queue.
 
