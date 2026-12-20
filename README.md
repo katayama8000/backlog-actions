@@ -167,7 +167,9 @@ After reviewing the list, set `WEBHOOK_TOKEN` as above and start the project rec
 BACKLOG_API_KEY="$(cat ~/.config/backlog-actions/api-key)" go run . serve-project demo.backlog.com DEMO main
 ```
 
-Each command makes a fresh [Backlog repository list request](https://developer.nulab.com/docs/backlog/api/2/get-list-of-git-repositories/). The receiver validates the project and SSH host, then keeps that snapshot until restart. Restart to pick up additions, renames or removals. Empty or invalid responses stop startup. The API key is removed from the environment before invoking Git or act. SSH access is still required for checkout. Configure the project webhook separately.
+Each command makes a fresh [Backlog repository list request](https://developer.nulab.com/docs/backlog/api/2/get-list-of-git-repositories/). The receiver validates the project and SSH host. A matching push for an unknown repository triggers a fresh lookup. If the project now includes that repository, the same push enters the queue. Known names use the cached list. A missing name returns HTTP 204. An API failure returns HTTP 503 and preserves the previous list.
+
+New repositories are automatically eligible for CI. Removed names can remain cached until the next successful refresh or restart. Restart to drop stale entries immediately. The receiver retains the API key in memory for refreshes. Empty or invalid responses stop startup. The API key is removed from the environment before invoking Git or act. SSH access is still required for checkout. Configure the project webhook separately.
 
 ## View run history
 

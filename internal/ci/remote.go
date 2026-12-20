@@ -8,6 +8,8 @@ import (
 	"os"
 	"regexp"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -38,8 +40,10 @@ func projectRepos(urls []string) (string, map[string]string, error) {
 	return project, repos, nil
 }
 
-func Serve(addr, repo, branch string, additional ...string) error {
-	project, repos, err := projectRepos(append([]string{repo}, additional...))
+type repoLoader func() ([]string, error)
+
+func Serve(addr, branch string, urls []string, reload repoLoader) error {
+	project, repos, err := projectRepos(urls)
 	if err != nil {
 		return err
 	}
@@ -56,12 +60,38 @@ func Serve(addr, repo, branch string, additional ...string) error {
 			}
 		}
 	}()
-	server := http.Server{Addr: addr, Handler: remoteHandler(project, repos, branch, token, jobs), ReadTimeout: 10 * time.Second}
+	server := http.Server{Addr: addr, Handler: remoteHandler(project, repos, branch, token, jobs, reload), ReadTimeout: 10 * time.Second}
 	log.Printf("Listening on %s for %s (%d repositories) %s", server.Addr, project, len(repos), branch)
 	return server.ListenAndServe()
 }
 
-func remoteHandler(project string, repos map[string]string, branch, token string, jobs chan<- pushJob) http.Handler {
+func remoteHandler(project string, repos map[string]string, branch, token string, jobs chan<- pushJob, reload repoLoader) http.Handler {
+	// Publish immutable snapshots. Only a cache miss waits for the API.
+	var current atomic.Pointer[map[string]string]
+	current.Store(&repos)
+	var refresh sync.Mutex
+	lookup := func(name string) (string, error) {
+		snapshot := current.Load()
+		if repo := (*snapshot)[name]; repo != "" || reload == nil {
+			return repo, nil
+		}
+		refresh.Lock()
+		defer refresh.Unlock()
+		if latest := current.Load(); latest != snapshot {
+			return (*latest)[name], nil
+		}
+		urls, err := reload()
+		if err != nil {
+			return "", err
+		}
+		key, next, err := projectRepos(urls)
+		if err != nil || key != project {
+			return "", errors.New("invalid repository refresh")
+		}
+		current.Store(&next)
+		return next[name], nil
+	}
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /webhook/{token}", func(w http.ResponseWriter, r *http.Request) {
 		if subtle.ConstantTimeCompare([]byte(r.PathValue("token")), []byte(token)) != 1 {
@@ -72,8 +102,17 @@ func remoteHandler(project string, repos map[string]string, branch, token string
 		if push == nil {
 			return
 		}
-		repo, allowed := repos[push.repository]
-		if push.project != project || !allowed || push.branch != branch || len(push.commits) == 0 {
+		if push.project != project || push.branch != branch || len(push.commits) == 0 {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		repo, err := lookup(push.repository)
+		if err != nil {
+			log.Printf("Repository refresh failed: %v", err)
+			http.Error(w, "repository discovery unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		if repo == "" {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}

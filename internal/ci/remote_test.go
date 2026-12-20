@@ -1,6 +1,7 @@
 package ci
 
 import (
+	"errors"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -16,7 +17,7 @@ func TestRemoteWebhook(t *testing.T) {
 		t.Fatal(err)
 	}
 	jobs := make(chan pushJob, 1)
-	handler := remoteHandler(project, repos, "main", "secret", jobs)
+	handler := remoteHandler(project, repos, "main", "secret", jobs, nil)
 	for _, tc := range []struct {
 		name, token, payload string
 		status               int
@@ -59,4 +60,41 @@ func TestProjectRepos(t *testing.T) {
 			t.Errorf("accepted %s", other)
 		}
 	}
+}
+
+func TestDiscoverOnPush(t *testing.T) {
+	const app = "demo@demo.git.backlog.com:/DEMO/app.git"
+	const web = "demo@demo.git.backlog.com:/DEMO/web.git"
+	jobs := make(chan pushJob, 1)
+	calls := 0
+	load := func() ([]string, error) {
+		calls++
+		if calls == 1 {
+			return nil, errors.New("unavailable")
+		}
+		return []string{app, web}, nil
+	}
+	h := remoteHandler("DEMO", map[string]string{"app": app}, "main", "secret", jobs, load)
+	push := func(name, branch, token string, want, callsExpected int, repo string) {
+		t.Helper()
+		body := `{"type":12,"project":{"projectKey":"DEMO"},"content":{"repository":{"name":"` + name + `"},"ref":"refs/heads/` + branch + `","revisions":[{"rev":"abc"}]}}`
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("POST", "/webhook/"+token, strings.NewReader(body)))
+		if w.Code != want || calls != callsExpected {
+			t.Fatalf("status %d, API calls %d", w.Code, calls)
+		}
+		if repo != "" && (len(jobs) != 1 || (<-jobs).repo != repo) {
+			t.Fatal("wrong job")
+		}
+		if len(jobs) != 0 {
+			t.Fatal("unexpected queued job")
+		}
+	}
+	push("web", "main", "wrong", 404, 0, "")
+	push("web", "dev", "secret", 204, 0, "")
+	push("web", "main", "secret", 503, 1, "")
+	push("app", "main", "secret", 202, 1, app)
+	push("web", "main", "secret", 202, 2, web)
+	push("web", "main", "secret", 202, 2, web)
+	push("unknown", "main", "secret", 204, 3, "")
 }

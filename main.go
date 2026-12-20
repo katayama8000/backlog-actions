@@ -28,7 +28,8 @@ func main() {
 			if (mode == "discover" && len(os.Args) != 4) || (mode == "serve-project" && len(os.Args) != 5) {
 				log.Fatal("usage: discover <host> <project> or serve-project <host> <project> <branch>")
 			}
-			repos, err := ci.Discover(os.Args[2], os.Args[3], key)
+			load := func() ([]string, error) { return ci.Discover(os.Args[2], os.Args[3], key) }
+			repos, err := load()
 			if err != nil {
 				log.Fatal(err)
 			}
@@ -38,7 +39,7 @@ func main() {
 				}
 				return
 			}
-			log.Fatal(ci.Serve(listenAddress("8080"), repos[0], os.Args[4], repos[1:]...))
+			log.Fatal(ci.Serve(listenAddress("8080"), os.Args[4], repos, load))
 		}
 		if os.Args[1] == "dashboard" {
 			log.Fatal(dashboard.Serve(listenAddress("8081")))
@@ -47,7 +48,7 @@ func main() {
 			if len(os.Args) < 4 {
 				log.Fatal("usage: backlog-actions serve <backlog-ssh-url> <branch> [additional-ssh-url ...]")
 			}
-			log.Fatal(ci.Serve(listenAddress("8080"), os.Args[2], os.Args[3], os.Args[4:]...))
+			log.Fatal(ci.Serve(listenAddress("8080"), os.Args[3], append([]string{os.Args[2]}, os.Args[4:]...), nil))
 		}
 		if os.Args[1] != "run" {
 			log.Fatal("expected dashboard, run, serve, discover, serve-project or no arguments")
