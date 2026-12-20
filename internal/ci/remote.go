@@ -7,11 +7,39 @@ import (
 	"net/http"
 	"os"
 	"regexp"
+	"strings"
 	"time"
 )
 
-func Serve(addr, repo, branch string) error {
-	project, name, err := repositoryNames(repo)
+type pushJob struct {
+	repo    string
+	commits []string
+}
+
+// Only operator-supplied URLs may reach Git. The webhook selects a name.
+func projectRepos(urls []string) (string, map[string]string, error) {
+	repos := make(map[string]string)
+	var project, host string
+	for _, url := range urls {
+		key, name, err := repositoryNames(url)
+		if err != nil {
+			return "", nil, err
+		}
+		server, _, _ := strings.Cut(url, ":")
+		if len(repos) > 0 && (key != project || server != host) {
+			return "", nil, errors.New("all repositories must share a Backlog host and project")
+		}
+		if _, exists := repos[name]; exists {
+			return "", nil, errors.New("duplicate repository")
+		}
+		project, host = key, server
+		repos[name] = url
+	}
+	return project, repos, nil
+}
+
+func Serve(addr, repo, branch string, additional ...string) error {
+	project, repos, err := projectRepos(append([]string{repo}, additional...))
 	if err != nil {
 		return err
 	}
@@ -20,20 +48,20 @@ func Serve(addr, repo, branch string) error {
 		return errors.New("set WEBHOOK_TOKEN to 32 random bytes encoded as lowercase hex")
 	}
 	os.Unsetenv("WEBHOOK_TOKEN")
-	jobs := make(chan []string, 8)
+	jobs := make(chan pushJob, 8)
 	go func() {
-		for commits := range jobs {
-			if err := build(repo, branch, commits); err != nil {
+		for job := range jobs {
+			if err := build(job.repo, branch, job.commits); err != nil {
 				log.Printf("Build failed or skipped: %v", err)
 			}
 		}
 	}()
-	server := http.Server{Addr: addr, Handler: remoteHandler(project, name, branch, token, jobs), ReadTimeout: 10 * time.Second}
-	log.Printf("Listening on %s for %s/%s %s", server.Addr, project, name, branch)
+	server := http.Server{Addr: addr, Handler: remoteHandler(project, repos, branch, token, jobs), ReadTimeout: 10 * time.Second}
+	log.Printf("Listening on %s for %s (%d repositories) %s", server.Addr, project, len(repos), branch)
 	return server.ListenAndServe()
 }
 
-func remoteHandler(project, name, branch, token string, jobs chan<- []string) http.Handler {
+func remoteHandler(project string, repos map[string]string, branch, token string, jobs chan<- pushJob) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /webhook/{token}", func(w http.ResponseWriter, r *http.Request) {
 		if subtle.ConstantTimeCompare([]byte(r.PathValue("token")), []byte(token)) != 1 {
@@ -44,13 +72,14 @@ func remoteHandler(project, name, branch, token string, jobs chan<- []string) ht
 		if push == nil {
 			return
 		}
-		if push.project != project || push.repository != name || push.branch != branch || len(push.commits) == 0 {
+		repo, allowed := repos[push.repository]
+		if push.project != project || !allowed || push.branch != branch || len(push.commits) == 0 {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
 		select {
-		case jobs <- push.commits:
-			log.Printf("Queued %s/%s branch=%q commits=%q", project, name, branch, push.commits)
+		case jobs <- pushJob{repo: repo, commits: push.commits}:
+			log.Printf("Queued %s/%s branch=%q commits=%q", project, push.repository, branch, push.commits)
 			w.WriteHeader(http.StatusAccepted)
 		default:
 			http.Error(w, "queue full", http.StatusServiceUnavailable)

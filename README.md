@@ -139,6 +139,14 @@ go run . serve demo@demo.git.backlog.com:/DEMO/app.git main
 
 This mode requires SSH access, Docker, and act. It runs workflows automatically without the local demo's `RUN_ACT` switch. Use a Backlog **project webhook** for Git pushes only. The target path is `/webhook/<token>`, with the generated token in place of the placeholder. Keep the URL secret and out of access logs. For external delivery, use HTTPS and an isolated runner. Do not expose a developer workstation to untrusted workflows.
 
+To share one project webhook across repositories, append their trusted SSH URLs after the branch. For example, with the same token, start one server for both `app` and `web`:
+
+```sh
+go run . serve demo@demo.git.backlog.com:/DEMO/app.git main demo@demo.git.backlog.com:/DEMO/web.git
+```
+
+All URLs must use the same Backlog host and project key. Each repository must have a unique name. The branch applies to every repository. The receiver looks up the configured URL by repository name and ignores unlisted repositories. The worker checks each selected commit for `.backlog/workflows/ci.yml` and records a skipped run if the file is absent.
+
 The server accepts only matching project, repository and branch names. It returns HTTP 202 for a queued push, 204 for ignored events, and 503 when all eight waiting slots are full. One worker verifies the current branch tip against the reported commit IDs before checkout. The queue lives in memory, so restarting loses pending work. Repeated notifications can run the same commit again. Check the server output for the final result.
 
 ## View run history

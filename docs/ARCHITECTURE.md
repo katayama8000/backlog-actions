@@ -34,6 +34,8 @@ flowchart TB
 
 ## Follow a push
 
+One project webhook can cover several trusted repositories. The receiver maps the repository name to an SSH URL configured at startup. All repositories share a branch filter and a single worker.
+
 Suppose you push two commits, `a1b2c3d` and `e4f5a6b`, to `main`. Git reports that `main` now points to `e4f5a6b`. The worker builds that commit once, regardless of the order in the notification.
 
 ```mermaid
