@@ -16,7 +16,7 @@ type pushJob struct {
 	commits []string
 }
 
-// Only operator-supplied URLs may reach Git. The webhook selects a name.
+// Validate configured and discovered URLs before accepting pushes. The webhook selects a name.
 func projectRepos(urls []string) (string, map[string]string, error) {
 	repos := make(map[string]string)
 	var project, host string

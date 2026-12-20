@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -18,7 +19,27 @@ func listenAddress(port string) string {
 }
 
 func main() {
+	// Never pass the discovery credential to Git, act or a dashboard retry.
+	key := os.Getenv("BACKLOG_API_KEY")
+	os.Unsetenv("BACKLOG_API_KEY")
 	if len(os.Args) > 1 {
+		mode := os.Args[1]
+		if mode == "discover" || mode == "serve-project" {
+			if (mode == "discover" && len(os.Args) != 4) || (mode == "serve-project" && len(os.Args) != 5) {
+				log.Fatal("usage: discover <host> <project> or serve-project <host> <project> <branch>")
+			}
+			repos, err := ci.Discover(os.Args[2], os.Args[3], key)
+			if err != nil {
+				log.Fatal(err)
+			}
+			if mode == "discover" {
+				for _, repo := range repos {
+					fmt.Println(repo)
+				}
+				return
+			}
+			log.Fatal(ci.Serve(listenAddress("8080"), repos[0], os.Args[4], repos[1:]...))
+		}
 		if os.Args[1] == "dashboard" {
 			log.Fatal(dashboard.Serve(listenAddress("8081")))
 		}
@@ -29,7 +50,7 @@ func main() {
 			log.Fatal(ci.Serve(listenAddress("8080"), os.Args[2], os.Args[3], os.Args[4:]...))
 		}
 		if os.Args[1] != "run" {
-			log.Fatal("expected dashboard, run, serve or no arguments")
+			log.Fatal("expected dashboard, run, serve, discover, serve-project or no arguments")
 		}
 		if err := ci.Run(os.Args[2:]); err != nil {
 			log.Fatal(err)

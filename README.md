@@ -149,6 +149,26 @@ All URLs must use the same Backlog host and project key. Each repository must ha
 
 The server accepts only matching project, repository and branch names. It returns HTTP 202 for a queued push, 204 for ignored events, and 503 when all eight waiting slots are full. One worker verifies the current branch tip against the reported commit IDs before checkout. The queue lives in memory, so restarting loses pending work. Repeated notifications can run the same commit again. Check the server output for the final result.
 
+### Discover a whole project
+
+Use this mode only if you trust everyone who can change the selected branch across **all repositories** in the project. Keep using `serve` for a fixed list.
+
+Use a dedicated Backlog API key with minimal access. Keep it outside the repository. The examples read a private, single-line file (mode 600) into the environment for one command. Replace the example host and project key.
+
+Preview the SSH URLs without starting a worker, cloning code or changing webhooks:
+
+```sh
+BACKLOG_API_KEY="$(cat ~/.config/backlog-actions/api-key)" go run . discover demo.backlog.com DEMO
+```
+
+After reviewing the list, set `WEBHOOK_TOKEN` as above and start the project receiver:
+
+```sh
+BACKLOG_API_KEY="$(cat ~/.config/backlog-actions/api-key)" go run . serve-project demo.backlog.com DEMO main
+```
+
+Each command makes a fresh [Backlog repository list request](https://developer.nulab.com/docs/backlog/api/2/get-list-of-git-repositories/). The receiver validates the project and SSH host, then keeps that snapshot until restart. Restart to pick up additions, renames or removals. Empty or invalid responses stop startup. The API key is removed from the environment before invoking Git or act. SSH access is still required for checkout. Configure the project webhook separately.
+
 ## View run history
 
 Upgrading an existing installation? Follow the [database upgrade notes](docs/DATABASE.md#upgrading-existing-history) before starting either process.
