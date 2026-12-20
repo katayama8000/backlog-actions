@@ -10,3 +10,8 @@ The first milestone is to run a simple workflow on a push to a trusted Backlog G
 ## After the first successful run
 
 - [ ] **5. Report results to Backlog.** Find the open pull request for the pushed branch and post a comment with the commit SHA and build result. Skip commenting if no pull request matches.
+
+## Web dashboard
+
+- [ ] **6. Show workflow run history.** List recent runs with their status, branch, commit SHA, start time, and duration.
+- [ ] **7. Show run details and live logs.** Let users open a run to inspect jobs and steps, follow logs as they arrive, and review logs after the run finishes.
