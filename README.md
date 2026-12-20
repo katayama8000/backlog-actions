@@ -40,3 +40,15 @@ Change `12` to `18` to simulate a pull request. The server returns 204 again and
 Press Ctrl+C in the first terminal to stop the server.
 
 See the [roadmap](ROADMAP.md) for the next steps.
+
+## Verify a local branch tip
+
+To try the check with two real commits and a simulated notification, run `go test -v -run TestVerifiedTip`. The test creates temporary Git repositories and needs no network access.
+
+To enable verification in the server, point it at a local Git repository and specify the matching Backlog project and repository.
+
+```sh
+LOCAL_GIT_DIR=/absolute/path/to/app BACKLOG_PROJECT=DEMO BACKLOG_REPO=app go run .
+```
+
+Use full commit IDs in the notification. The server logs the current branch tip only if it appears in the reported commits. If the branch has advanced beyond those commits, the server skips verification. It never checks out or runs code.

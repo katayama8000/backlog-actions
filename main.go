@@ -1,10 +1,14 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"log"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
+	"time"
 )
 
 const gitPush = 12
@@ -60,5 +64,17 @@ func handleWebhook(w http.ResponseWriter, r *http.Request) {
 	}
 	log.Printf("Git push received project=%q repository=%q branch=%q commits=%q",
 		event.Project.Key, push.Repository.Name, branch, commits)
+	// Only query a local repository explicitly configured for this project.
+	if repo := os.Getenv("LOCAL_GIT_DIR"); filepath.IsAbs(repo) &&
+		event.Project.Key == os.Getenv("BACKLOG_PROJECT") && push.Repository.Name == os.Getenv("BACKLOG_REPO") {
+		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+		defer cancel()
+		sha, err := verifiedTip(ctx, repo, push.Ref, commits)
+		if err != nil {
+			log.Printf("Skipping push: %v", err)
+		} else {
+			log.Printf("Verified branch tip: %s", sha)
+		}
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
