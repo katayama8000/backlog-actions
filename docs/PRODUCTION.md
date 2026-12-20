@@ -1,0 +1,50 @@
+# What makes a production release difficult?
+
+**Keep this prototype on an isolated machine with trusted contributors.** A push can execute repository code, including dependencies and third-party actions. A successful demo proves that a workflow runs. It does not establish who can read its logs, what the code can reach, or what happens when the worker crashes.
+
+The [roadmap](ROADMAP.md) tracks features. This document describes failure scenarios and the evidence needed to release a shared service. The controls below are proposals.
+
+## 1. A workflow runs with too much access
+
+The [worker](../internal/ci/workflow.go) uses Docker through act. It disables the default job socket mount, but the runner itself still controls Docker. The native dashboard also starts retries directly. Moving only the webhook worker to an isolated host would leave a second execution path.
+
+- Run pushes and retries through the same worker boundary. Give each job a disposable environment with CPU, memory, disk and execution limits. Keep the dashboard, history database and long-lived SSH credentials outside that environment.
+- Restrict network access and third-party actions. Use a read-only checkout identity scoped to the repository. Keep credentials out of the workspace.
+- **Release test** — Run a controlled job with dummy credentials in a test environment. Verify that it cannot read another job's files, reach the host Docker socket or access internal services. Cancel it and verify that no containers or credentials remain.
+
+See [Docker Engine security](https://docs.docker.com/engine/security/).
+
+## 2. Someone triggers a build or reads another project's logs
+
+The webhook token is in the URL. It can leak through access logs. Matching the current Git tip prevents many stale builds, but a valid delivery can still be replayed. The local dashboard has no user accounts. Its origin check on retries cannot establish project membership.
+
+- Bind each token to a space, project, approved repositories and branches. Redact URLs, rotate tokens and rate-limit requests. Keep the unauthenticated demo endpoint private.
+- Authenticate users and enforce repository access on every list, filter, detail and retry request. Separate permission to view logs from permission to run code.
+- **Release test** — Use two spaces with identical project keys and repository names. Verify that a user from one cannot discover, open or retry the other's runs, even with a known run ID. Revoke access and repeat.
+
+## 3. An accepted build disappears or runs twice
+
+[Serve mode](../internal/ci/remote.go) returns HTTP 202 after writing to an eight-slot memory queue. A restart can lose accepted work. A later push can advance the branch before verification. Repeated deliveries can trigger duplicate builds. A crash after checkout starts can leave a run marked running indefinitely.
+
+- Decide whether every push or only the latest branch tip should run. Record the delivery and intended revision durably before acknowledging it. Make intentional retries distinct from duplicate deliveries.
+- Recover abandoned jobs using worker leases. Bound retries and show why a build was skipped, interrupted or rejected. Limit each project's share of worker capacity.
+- **Release test** — Restart immediately after acceptance and again during execution. Replay a delivery and send two rapid pushes. Verify the expected number of attempts and a final outcome for each delivery.
+
+## 4. A workflow behaves differently from GitHub Actions
+
+The current command runs a push workflow using a slim Node image for `ubuntu-latest`. The toolchain differs from a GitHub-hosted runner. [act documents compatibility gaps](https://nektosact.com/not_supported.html), including ignored concurrency and job permissions. The five-minute Go timeout covers the whole build. The dashboard also depends on text markers in act output.
+
+- Publish a tested subset of workflow syntax and runner images. Reject unsupported controls that users might rely on for safety. Pin and test runner upgrades.
+- **Release test** — Run representative customer workflows against proposed versions. Check failure, timeout, cleanup and log display. Keep the original log readable when grouping fails.
+
+## 5. Logs leak secrets or storage fills up
+
+[SQLite](DATABASE.md) stores the first MiB of each log in plaintext plus a limit marker. A per-run cap still allows unlimited total growth. Backups contain the same sensitive data. The dashboard and worker share a local file.
+
+- Redact secrets before writing logs. Set retention and deletion rules for live data and backups. Monitor disk usage, queue age, stuck runs and worker failures.
+- Measure concurrent writes and dashboard latency at the expected load before changing databases. Document who handles incidents and how to stop new jobs, revoke access and restore service.
+- **Release test** — Check that a dummy secret stays out of stored output. Simulate low disk space, restore a backup on a clean host and rehearse a rollback after a schema change.
+
+## First release decision
+
+Start with a single trusted project on dedicated infrastructure. Require demonstrated isolation, access checks and recovery before adding teams. Expand repository access explicitly after reviewing who can change workflows. Keep automatic deployments and production credentials out of the pilot.
