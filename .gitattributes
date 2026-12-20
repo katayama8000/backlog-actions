@@ -1,0 +1,16 @@
+* text=auto eol=lf
+
+*.go text diff=golang
+*.html text
+*.md text
+*.yml text
+*.yaml text
+Dockerfile text
+.dockerignore text
+.gitattributes text
+.gitignore text
+go.mod text
+go.sum text
+
+*.db binary
+*.db-* binary

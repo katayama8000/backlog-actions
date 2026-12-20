@@ -13,6 +13,14 @@ import (
 
 const gitPush = 12
 
+func listenAddress(port string) string {
+	host := os.Getenv("LISTEN_HOST")
+	if host == "" {
+		host = "127.0.0.1"
+	}
+	return host + ":" + port
+}
+
 func main() {
 	if len(os.Args) > 1 {
 		if os.Args[1] == "dashboard" {
@@ -33,8 +41,8 @@ func main() {
 		return
 	}
 	http.HandleFunc("POST /webhook", handleWebhook)
-	log.Println("Listening on http://127.0.0.1:8080")
-	log.Fatal(http.ListenAndServe("127.0.0.1:8080", nil))
+	log.Printf("Listening on http://%s", listenAddress("8080"))
+	log.Fatal(http.ListenAndServe(listenAddress("8080"), nil))
 }
 
 type webhookEvent struct {

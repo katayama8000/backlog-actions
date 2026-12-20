@@ -4,6 +4,33 @@ A small Go prototype for running CI on Backlog Git. The goal is to run workflows
 
 Today, the server listens on localhost and logs Git pushes from Backlog project webhooks. The default endpoint has no authentication. Keep it local, use only trusted repositories, and leave workflow execution disabled unless testing.
 
+## Run with Docker Compose
+
+Use Docker Compose v2 with Linux containers. The multi-stage build uses Go 1.27.5 with CGO for SQLite, verifies the act 0.2.99 release checksum, and runs as a non-root user on Debian trixie. It supports Linux arm64 and amd64.
+
+```sh
+docker compose up -d --build
+docker compose logs -f webhook
+```
+
+Open [the dashboard](http://127.0.0.1:8081/) and send the sample notification below to port 8080. Set `WEBHOOK_PORT` or `DASHBOARD_PORT` if another server is already using either port. The image listens on all interfaces inside the container, but Compose publishes both ports on localhost only.
+
+The default webhook logs events without running jobs. Neither default service has access to the Docker socket. Both use the `history` volume for SQLite, separate from any native `runs.db`. Stop them with `docker compose down` to keep the volume.
+
+### Run a trusted commit in Docker
+
+Build the image with the command above first. The optional one-off runner needs access to the host Docker socket to start sibling containers. **This grants control of the Docker host.** Use a dedicated engine and trusted code only. Do not expose the runner publicly. The workflow container itself does not receive the socket.
+
+Prepare a dedicated SSH directory outside the repository containing only a test identity and verified `known_hosts`. Ensure the container user (UID 10001) can read those files without making the private key public. Set `DOCKER_GID` to the socket group ID on the Docker host if it differs from 0.
+
+```sh
+docker compose run --rm \
+  -v "$HOME/.ssh/backlog-ci:/home/runner/.ssh:ro" \
+  runner run demo@demo.git.backlog.com:/DEMO/app.git main 0123456789abcdef0123456789abcdef01234567
+```
+
+Replace the SSH URL, branch, and SHA with your own. The runner shares its results with the dashboard. Use `docker --context orbstack compose` in place of `docker compose` if OrbStack is running but is not your selected Docker context.
+
 ## Try it locally
 
 With Go 1.25.2 or later, run this command from the repository root.
@@ -75,7 +102,7 @@ jobs:
       - run: echo "Hello Backlog Actions!"
 ```
 
-The server waits for act, streams output to the server log, and records the exit code. The demo maps ubuntu-latest to node:22-bookworm-slim and disables the Docker socket mount. This is not a sandbox for untrusted code. Do not expose this server through a tunnel.
+The server waits for act, streams output to the server log, and records the exit code. The demo maps ubuntu-latest to node:26.15.1-trixie-slim and disables the Docker socket mount. This is not a sandbox for untrusted code. Do not expose this server through a tunnel.
 
 ## Run a trusted Backlog Git commit manually
 
@@ -85,7 +112,7 @@ Use an SSH key registered with Backlog and verify the Git host key before connec
 go run . run demo@demo.git.backlog.com:/DEMO/app.git main 0123456789abcdef0123456789abcdef01234567
 ```
 
-This command runs once without starting the webhook server. It verifies the branch tip, clones the commit into a temporary directory, runs `.backlog/workflows/ci.yml` if present, and removes the directory. A failed workflow returns a nonzero status. Include `actions/checkout@v4` before steps that need repository files. Only use this command with code you trust.
+This command runs once without starting the webhook server. It verifies the branch tip, clones the commit into a temporary directory, runs `.backlog/workflows/ci.yml` if present, and removes the directory. A failed workflow returns a nonzero status. Include `actions/checkout@v7.0.1` before steps that need repository files. Only use this command with code you trust.
 
 ## Trigger a trusted build from a project webhook
 

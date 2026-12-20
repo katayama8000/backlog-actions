@@ -26,8 +26,8 @@ func serveDashboard() error {
 		return err
 	}
 	defer db.Close()
-	log.Print("Dashboard: http://127.0.0.1:8081")
-	return http.ListenAndServe("127.0.0.1:8081", dashboardHandler(db))
+	log.Printf("Dashboard: http://%s", listenAddress("8081"))
+	return http.ListenAndServe(listenAddress("8081"), dashboardHandler(db))
 }
 
 func dashboardHandler(db *sql.DB) http.Handler {

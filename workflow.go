@@ -21,7 +21,7 @@ func runWorkflow(ctx context.Context, dir string, output io.Writer) error {
 	}
 
 	cmd := exec.CommandContext(ctx, "act", "push", "-W", workflow,
-		"-P", "ubuntu-latest=node:22-bookworm-slim",
+		"-P", "ubuntu-latest=node:26.15.1-trixie-slim",
 		"--container-daemon-socket=-", "--pull=false", "--rm")
 	cmd.Dir = dir
 	cmd.Stdout, cmd.Stderr = output, output

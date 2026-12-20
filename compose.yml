@@ -1,0 +1,29 @@
+services:
+  webhook:
+    build: .
+    image: backlog-actions:local
+    ports:
+      - "127.0.0.1:${WEBHOOK_PORT:-8080}:8080"
+    volumes:
+      - history:/data
+  dashboard:
+    image: backlog-actions:local
+    pull_policy: never
+    depends_on: [webhook]
+    command: dashboard
+    ports:
+      - "127.0.0.1:${DASHBOARD_PORT:-8081}:8081"
+    volumes:
+      - history:/data
+  runner:
+    profiles: [ci]
+    image: backlog-actions:local
+    pull_policy: never
+    group_add:
+      - "${DOCKER_GID:-0}"
+    volumes:
+      - history:/data
+      - /var/run/docker.sock:/var/run/docker.sock
+    command: ["run"]
+volumes:
+  history:
