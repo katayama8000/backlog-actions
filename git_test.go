@@ -14,6 +14,7 @@ import (
 )
 
 func TestVerifiedTip(t *testing.T) {
+	t.Setenv("RUNS_DB", filepath.Join(t.TempDir(), "runs.db"))
 	local, remote := t.TempDir(), t.TempDir()
 	git := func(args ...string) string {
 		t.Helper()

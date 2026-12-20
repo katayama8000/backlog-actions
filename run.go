@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
+
 	"os"
 	"regexp"
 	"time"
@@ -32,16 +32,11 @@ func build(repo, branch string, commits []string) error {
 	if err != nil {
 		return fmt.Errorf("verify branch tip: %w", err)
 	}
-	dir, err := os.MkdirTemp("", "backlog-actions-*")
+	project, name, err := repositoryNames(repo)
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(dir)
-	if err := checkout(ctx, repo, branch, sha, dir); err != nil {
-		return fmt.Errorf("checkout: %w", err)
-	}
-	log.Printf("Checked out %s", sha)
-	return runWorkflow(ctx, dir, os.Stdout)
+	return recordedBuild(ctx, repo, project+"/"+name, branch, sha, os.Stdout)
 }
 
 func repositoryNames(repo string) (string, string, error) {

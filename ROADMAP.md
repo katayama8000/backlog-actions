@@ -19,5 +19,6 @@ The first milestone is to run a simple workflow on a push to a trusted Backlog G
 
 ## Web dashboard
 
-- [ ] **6. Show workflow run history.** List recent runs with their status, branch, commit SHA, start time, and duration.
-- [ ] **7. Show run details and live logs.** Let users open a run to inspect jobs and steps, follow logs as they arrive, and review logs after the run finishes.
+- [x] **6. Show workflow run history.** List recent runs with their status, branch, commit SHA, start time, and duration.
+- [x] **7a. Show run details and logs.** Store logs in SQLite and refresh the detail page every three seconds during a run.
+- [ ] **7b. Group logs by job and step.** Add navigation for longer workflows.

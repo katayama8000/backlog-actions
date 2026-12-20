@@ -15,6 +15,9 @@ const gitPush = 12
 
 func main() {
 	if len(os.Args) > 1 {
+		if os.Args[1] == "dashboard" {
+			log.Fatal(serveDashboard())
+		}
 		if os.Args[1] == "serve" {
 			if len(os.Args) != 4 {
 				log.Fatal("usage: backlog-actions serve <backlog-ssh-url> <branch>")
@@ -22,7 +25,7 @@ func main() {
 			log.Fatal(serveRemote(os.Args[2], os.Args[3]))
 		}
 		if os.Args[1] != "run" {
-			log.Fatal("expected run, serve or no arguments")
+			log.Fatal("expected dashboard, run, serve or no arguments")
 		}
 		if err := runOnce(os.Args[2:]); err != nil {
 			log.Fatal(err)
@@ -103,6 +106,17 @@ func handleWebhook(w http.ResponseWriter, r *http.Request) {
 			log.Printf("Skipping push: %v", err)
 		} else {
 			log.Printf("Verified branch tip: %s", sha)
+			if os.Getenv("RUN_ACT") == "1" {
+				runCtx, stop := context.WithTimeout(r.Context(), 5*time.Minute)
+				defer stop()
+				if err := recordedBuild(runCtx, repo, info.project+"/"+info.repository, branch, sha, log.Writer()); err != nil {
+					log.Printf("Workflow failed: %v", err)
+					http.Error(w, "workflow failed", http.StatusInternalServerError)
+					return
+				}
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
 			dir, err := os.MkdirTemp("", "backlog-actions-*")
 			if err != nil {
 				http.Error(w, "cannot create workspace", http.StatusInternalServerError)
@@ -115,15 +129,7 @@ func handleWebhook(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			log.Printf("Checked out %s", sha)
-			if os.Getenv("RUN_ACT") == "1" {
-				runCtx, stop := context.WithTimeout(r.Context(), 5*time.Minute)
-				defer stop()
-				if err := runWorkflow(runCtx, dir, log.Writer()); err != nil {
-					log.Printf("Workflow failed: %v", err)
-					http.Error(w, "workflow failed", http.StatusInternalServerError)
-					return
-				}
-			}
+
 		}
 	}
 	w.WriteHeader(http.StatusNoContent)

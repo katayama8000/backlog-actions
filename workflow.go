@@ -3,18 +3,19 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
-	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
 )
 
+var errNoWorkflow = errors.New("no ci.yml found, skipping")
+
 func runWorkflow(ctx context.Context, dir string, output io.Writer) error {
 	const workflow = ".backlog/workflows/ci.yml"
 	if _, err := os.Stat(filepath.Join(dir, workflow)); errors.Is(err, os.ErrNotExist) {
-		log.Print("No ci.yml found, skipping")
-		return nil
+		return errNoWorkflow
 	} else if err != nil {
 		return err
 	}
@@ -26,7 +27,7 @@ func runWorkflow(ctx context.Context, dir string, output io.Writer) error {
 	cmd.Stdout, cmd.Stderr = output, output
 	err := cmd.Run()
 	if cmd.ProcessState != nil {
-		log.Printf("act exit code: %d", cmd.ProcessState.ExitCode())
+		fmt.Fprintf(output, "act exit code: %d\n", cmd.ProcessState.ExitCode())
 	}
 	return err
 }

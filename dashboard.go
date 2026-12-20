@@ -1,0 +1,88 @@
+package main
+
+import (
+	"database/sql"
+	_ "embed"
+	"html/template"
+	"log"
+	"net/http"
+	"regexp"
+	"time"
+)
+
+//go:embed dashboard.html
+var page string
+var dashboard = template.Must(template.New("runs").Parse(page))
+var ansi = regexp.MustCompile("\x1b" + `\[[0-9;]*m`)
+
+type runRow struct {
+	ID                                                   int64
+	Repo, Branch, SHA, Status, Started, Duration, Output string
+}
+
+func serveDashboard() error {
+	db, err := openHistory()
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	log.Print("Dashboard: http://127.0.0.1:8081")
+	return http.ListenAndServe("127.0.0.1:8081", dashboardHandler(db))
+}
+
+func dashboardHandler(db *sql.DB) http.Handler {
+	mux := http.NewServeMux()
+	show := func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'")
+		id := r.PathValue("id")
+		query := "SELECT id,repo,branch,sha,status,started,finished,'' FROM runs ORDER BY id DESC LIMIT 100"
+		var args []any
+		if id != "" {
+			query = "SELECT id,repo,branch,sha,status,started,finished,output FROM runs WHERE id=?"
+			args = []any{id}
+		}
+		rows, err := db.Query(query, args...)
+		if err != nil {
+			http.Error(w, "Cannot read runs", 500)
+			return
+		}
+		defer rows.Close()
+		data := struct {
+			Runs            []runRow
+			Detail, Refresh bool
+		}{Detail: id != ""}
+		for rows.Next() {
+			var row runRow
+			var start int64
+			var end sql.NullInt64
+			if err := rows.Scan(&row.ID, &row.Repo, &row.Branch, &row.SHA, &row.Status, &start, &end, &row.Output); err != nil {
+				http.Error(w, "Cannot read run", 500)
+				return
+			}
+			if !end.Valid {
+				end.Int64 = time.Now().UnixMilli()
+				data.Refresh = true
+			}
+			row.Duration = (time.Duration(end.Int64-start) * time.Millisecond).Round(100 * time.Millisecond).String()
+			row.Started = time.UnixMilli(start).Local().Format("Jan 02, 2006 · 15:04:05 MST")
+			row.Output = ansi.ReplaceAllString(row.Output, "")
+			data.Runs = append(data.Runs, row)
+		}
+		if rows.Err() != nil {
+			http.Error(w, "Cannot read runs", 500)
+			return
+		}
+		if data.Detail && len(data.Runs) == 0 {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		if err := dashboard.Execute(w, data); err != nil {
+			log.Print(err)
+		}
+	}
+	mux.HandleFunc("GET /{$}", show)
+	mux.HandleFunc("GET /runs/{id}", show)
+	return mux
+}

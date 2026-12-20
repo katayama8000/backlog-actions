@@ -99,3 +99,17 @@ go run . serve demo@demo.git.backlog.com:/DEMO/app.git main
 This mode requires SSH access, Docker, and act. It runs workflows automatically without the local demo's `RUN_ACT` switch. Use a Backlog **project webhook** for Git pushes only. The target path is `/webhook/<token>`, with the generated token in place of the placeholder. Keep the URL secret and out of access logs. For external delivery, use HTTPS and an isolated runner. Do not expose a developer workstation to untrusted workflows.
 
 The server accepts only matching project, repository and branch names. It returns HTTP 202 for a queued push, 204 for ignored events, and 503 when all eight waiting slots are full. One worker verifies the current branch tip against the reported commit IDs before checkout. The queue lives in memory, so restarting loses pending work. Repeated notifications can run the same commit again. Check the server output for the final result.
+
+## View run history
+
+Build with CGO enabled and a C compiler installed for the SQLite driver. In a second terminal, from the same directory as the runner, start the local dashboard:
+
+```sh
+go run . dashboard
+```
+
+Open [the dashboard](http://127.0.0.1:8081/) and select a run to view its log. The dashboard uses Go HTML templates and CSS. It shows the latest 100 runs and refreshes every three seconds while a displayed run is active. Refresh manually to discover new runs when idle.
+
+Manual runs and automatic builds record history after verifying the branch tip. Local demo requests record history only with `RUN_ACT=1`. The runner and dashboard share `runs.db` in the working directory. To change it, set `RUNS_DB` to the same absolute path in both processes.
+
+Logs are stored locally in plaintext, up to 1 MiB per run. Avoid printing secrets and keep port 8081 private. Records do not expire automatically. A process killed during a run can leave it marked as running.
