@@ -147,7 +147,7 @@ Build with CGO enabled and a C compiler installed for the SQLite driver. In a se
 go run . dashboard
 ```
 
-Open [the dashboard](http://127.0.0.1:8081/) and select a run to view its log. The dashboard uses Go HTML templates and CSS. It shows the latest 100 runs and refreshes every three seconds while a displayed run is active. Refresh manually to discover new runs when idle.
+Open [the dashboard](http://127.0.0.1:8081/) and select a run to browse jobs and expand individual steps. Failed steps open automatically. The full log preserves the original order and is the default view when no act step markers are recognized. The dashboard uses Go HTML templates and CSS. It shows the latest 100 runs and refreshes every three seconds while a displayed run is active. Refresh manually to discover new runs when idle.
 
 Manual runs and automatic builds record history after verifying the branch tip. Local demo requests record history only with `RUN_ACT=1`. The runner and dashboard share `runs.db` in the working directory. To change it, set `RUNS_DB` to the same absolute path in both processes.
 

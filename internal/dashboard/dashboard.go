@@ -22,6 +22,7 @@ var dashboard = template.Must(template.New("runs").Parse(page))
 var ansi = regexp.MustCompile("\x1b" + `\[[0-9;]*m`)
 
 type runRow struct {
+	Jobs                                                 []*jobLog
 	ID                                                   int64
 	Repo, Branch, SHA, Status, Started, Duration, Output string
 }
@@ -77,6 +78,7 @@ func dashboardHandler(db *sql.DB) http.Handler {
 			row.Duration = (time.Duration(end.Int64-start) * time.Millisecond).Round(100 * time.Millisecond).String()
 			row.Started = time.UnixMilli(start).Local().Format("Jan 02, 2006 · 15:04:05 MST")
 			row.Output = ansi.ReplaceAllString(row.Output, "")
+			row.Jobs = groupLogs(row.Output)
 			data.Runs = append(data.Runs, row)
 		}
 		if rows.Err() != nil {

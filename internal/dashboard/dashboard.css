@@ -17,3 +17,12 @@ code{color:#45626a;overflow-wrap:anywhere}.branch{background:#eff4f7;border-radi
 pre{margin:0;color:#dbf4ea;background:#12272d;padding:24px;white-space:pre-wrap;overflow-wrap:anywhere}
 .empty{text-align:center;padding:64px 18px}.back{display:inline-block;color:#06775f;margin-bottom:20px}
 @media(max-width:650px){.meta{margin:0;text-align:left;width:100%}main{padding:24px 14px}.row{padding:16px}h1{font-size:24px}nav small{display:none}h2{overflow-wrap:anywhere}}
+.jump,.job,summary{padding:14px 24px;border-top:1px solid #e5ebed;overflow-wrap:anywhere}
+.jump,.job{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.jump a{color:#06775f;text-decoration:underline;text-underline-offset:3px}
+.job{background:#eff4f7;margin:0;scroll-margin:16px}
+summary{cursor:pointer}
+summary:hover,details[open]>summary{background:#edf9f5}
+summary .badge{display:inline-block;margin-left:8px}
+#raw{font-weight:600}
+main{padding-bottom:48px}

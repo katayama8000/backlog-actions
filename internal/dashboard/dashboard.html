@@ -16,7 +16,20 @@
 <span class="badge {{.Status}}">{{.Status}}</span>
 <div><h2>{{.Repo}}</h2><div class="line"><small>#{{.ID}}</small><code class="branch">{{.Branch}}</code><code title="{{.SHA}}">{{if $.Detail}}{{.SHA}}{{else}}{{printf "%.7s" .SHA}}{{end}}</code></div></div>
 <div class="meta">{{.Duration}}<br><small>{{.Started}}</small></div>
-{{if $.Detail}}</div><pre>{{if .Output}}{{.Output}}{{else}}Waiting for output…{{end}}</pre>{{else}}</a>{{end}}
+{{if $.Detail}}</div>
+{{if .Jobs}}
+<div class="jump">Jobs {{range $i, $job := .Jobs}}<a href="#job-{{$i}}">{{$job.Name}}</a>{{end}}<a href="#raw">Full log</a></div>
+{{range $i, $job := .Jobs}}
+<h2 class="job" id="job-{{$i}}">{{.Name}} {{with .Status}}<span class="badge {{.}}">{{.}}</span>{{end}}</h2>
+{{range .Steps}}
+<details{{if eq .Status "failed"}} open{{end}}>
+<summary>{{.Name}} {{with .Status}}<span class="badge {{.}}">{{.}}</span>{{end}}</summary>
+<pre>{{.Output}}</pre>
+</details>
+{{end}}
+{{end}}
+<details id="raw"><summary>Full log in original order</summary><pre>{{.Output}}</pre></details>
+{{else}}<pre>{{if .Output}}{{.Output}}{{else}}Waiting for output…{{end}}</pre>{{end}}{{else}}</a>{{end}}
 {{else}}<div class="empty"><h2>No workflow runs yet</h2><small>Run a workflow or push to a connected branch, then refresh this page.</small></div>{{end}}
 </div>
 {{if .Refresh}}<p><small>Refreshing every 3 seconds while a run is active.</small></p>{{end}}

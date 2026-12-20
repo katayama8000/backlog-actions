@@ -47,11 +47,33 @@ func TestDashboard(t *testing.T) {
 	if strings.Contains(detail, "<script>") || !strings.Contains(detail, "&lt;script&gt;") || strings.Contains(detail, "[31m") || !strings.Contains(detail, `http-equiv="refresh"`) {
 		t.Fatal("bad log rendering")
 	}
+	if strings.Contains(detail, "<details") {
+		t.Fatal("expected plain log")
+	}
+	log.Write([]byte("\n[ci/test] ⭐ Run Main <script>\n[ci/test]   ❌  Failure - Main <script>\n"))
+	if err := log.Finish("failed"); err != nil {
+		t.Fatal(err)
+	}
+	detail = get("/runs/1", 200)
+	if !strings.Contains(detail, "<details open>") || !strings.Contains(detail, "Full log in original order") || strings.Contains(detail, "<script>") {
+		t.Fatal("bad grouped output")
+	}
 	if _, err := db.Exec("update runs set status='failed', finished=2100"); err != nil {
 		t.Fatal(err)
 	}
 	detail = get("/runs/1", 200)
 	if !strings.Contains(detail, "failed") || !strings.Contains(detail, "2s") || strings.Contains(detail, `http-equiv="refresh"`) {
 		t.Fatal("bad final state")
+	}
+}
+
+func TestParallelJobs(t *testing.T) {
+	jobs := groupLogs("[ci/a ] ⭐ Run Main test\n[ci/b] ⭐ Run Main build\n[ci/a]   | ❌  Failure - fake\n[ci/b]   ✅  Success - Main build\n[ci/a] ⭐ Run Complete job\n[ci/b] 🏁  Job succeeded")
+	if len(jobs) != 2 || jobs[0].Name != "ci/a" || len(jobs[0].Steps) != 2 || jobs[1].Status != "passed" || jobs[1].Steps[0].Status != "passed" {
+		t.Fatal("incorrect job or step grouping")
+	}
+	first := jobs[0].Steps[0]
+	if first.Status != "" || !strings.Contains(first.Output(), "fake") || strings.Contains(first.Output(), "build") {
+		t.Fatal("incorrect step output")
 	}
 }
