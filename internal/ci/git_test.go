@@ -100,7 +100,11 @@ jobs:
 		if err := os.WriteFile(filepath.Join(dir, ".backlog/workflows/ci.yml"), []byte(failing), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if err := runWorkflow(t.Context(), dir, &logs); err == nil || !strings.Contains(logs.String(), "act exit code: 1") {
+		logs.Reset()
+		if err := os.WriteFile(filepath.Join(dir, workflowDir, "second.yaml"), []byte(yaml), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := runWorkflows(t.Context(), dir, &logs); err == nil || !strings.Contains(logs.String(), "act exit code: 1") || !strings.Contains(logs.String(), "| Hello Backlog Actions!") || !strings.Contains(logs.String(), "act exit code: 0") {
 			t.Fatal(logs.String())
 		}
 	}

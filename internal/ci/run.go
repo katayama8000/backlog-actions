@@ -89,5 +89,5 @@ func executeBuild(ctx context.Context, repo, branch, sha string, output io.Write
 		return fmt.Errorf("checkout: %w", err)
 	}
 	fmt.Fprintf(out, "Checked out %s\n", sha)
-	return runWorkflow(ctx, dir, out)
+	return runWorkflows(ctx, dir, out)
 }

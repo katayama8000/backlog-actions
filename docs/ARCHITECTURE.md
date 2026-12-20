@@ -1,6 +1,6 @@
 # How Backlog Actions works
 
-A developer pushes code to Backlog Git. Backlog Actions fetches the matching commit, runs the tests defined in `.backlog/workflows/ci.yml`, and saves the result for the dashboard.
+A developer pushes code to Backlog Git. Backlog Actions fetches the matching commit, runs the tests defined in `.backlog/workflows/`, and saves the result for the dashboard.
 
 [What runs where](#what-runs-where) · [Follow a push](#follow-a-push) · [Find a missing run](#find-a-missing-run) · [Read the code](#read-the-code)
 
@@ -18,7 +18,7 @@ flowchart TB
             queue --> worker["One worker"]
         end
         worker -->|Fetch code over SSH| git
-        worker -->|Run ci.yml| act["act"]
+        worker -->|Run each workflow file| act["act"]
         act -->|Start jobs| docker["Docker containers"]
         worker -->|Save status and logs| db[("SQLite · runs.db")]
         db -->|Read runs| dashboard["Dashboard · 8081"]
@@ -27,7 +27,7 @@ flowchart TB
 ```
 
 - **Webhook** is the message Backlog sends when a push happens. It contains commit IDs. The worker downloads the code separately.
-- **act** reads the workflow file and asks Docker to run the steps. The worker captures the output and exit code.
+- **act** reads one workflow file per invocation and asks Docker to run the steps. The worker captures the output and exit code.
 - **[SQLite](DATABASE.md)** keeps the run history after the worker stops. The dashboard can show a saved run even when the worker is offline.
 
 > **Which mode am I running?** By default, `docker compose up --build` starts a notification logger and the dashboard. Automatic builds require [serve mode](../README.md#trigger-a-trusted-build-from-a-project-webhook). A [manual run](../README.md#run-a-trusted-backlog-git-commit-manually) starts at commit verification and bypasses the queue.
@@ -55,7 +55,7 @@ sequenceDiagram
     Git-->>CI: e4f5a6b
     CI->>DB: Create a running entry
     CI->>Git: Shallow clone and check out e4f5a6b
-    CI->>Job: Run ci.yml
+    CI->>Job: Run each workflow file
     Job-->>CI: Output and exit code
     CI->>CI: Remove temporary checkout
     CI->>DB: Save final logs and status
@@ -80,15 +80,15 @@ flowchart TD
     I -->|No| J["Skip before creating a run"]
     I -->|Yes| K["Record running and check out code"]
     K -->|Checkout error| L["Failed"]
-    K -->|Checkout OK| M{"ci.yml present?"}
+    K -->|Checkout OK| M{"Any .yml or .yaml files?"}
     M -->|No| N["Skipped"]
-    M -->|Yes| O["Run workflow"]
-    O -->|Exit code 0| P["Passed"]
+    M -->|Yes| O["Run files in filename order"]
+    O -->|All exit codes zero| P["Passed"]
     O -->|Error| L
 ```
 
 - **No row** — Check the receiver and worker logs. A newer push may have moved the branch, or SSH verification may have failed. Malformed requests can also return HTTP 400.
-- **Skipped** — The commit was verified, but the workflow file was missing.
+- **Skipped** — The commit was verified, but no workflow files were found.
 - **Failed** — Open the run to inspect the checkout error or workflow output. SQLite retains the first 1 MiB of each log.
 
 The queue holds eight waiting jobs and runs one at a time. Restarting the process drops waiting jobs. Repeated notifications can trigger repeated builds.

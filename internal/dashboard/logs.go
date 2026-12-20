@@ -1,6 +1,9 @@
 package dashboard
 
-import "strings"
+import (
+	"strconv"
+	"strings"
+)
 
 type jobLog struct {
 	Name, Status string
@@ -19,7 +22,15 @@ func (s *stepLog) Output() string { return s.output.String() }
 func groupLogs(output string) []*jobLog {
 	var jobs []*jobLog
 	byName := make(map[string]*jobLog)
+	var prefix string
 	for line := range strings.Lines(output) {
+		if marker, ok := strings.CutPrefix(line, "Workflow file: "); ok {
+			if file, err := strconv.Unquote(strings.TrimSpace(marker)); err == nil {
+				prefix = file + " · "
+				clear(byName)
+			}
+			continue
+		}
 		body, ok := strings.CutPrefix(line, "[")
 		if !ok {
 			continue
@@ -33,7 +44,7 @@ func groupLogs(output string) []*jobLog {
 		job := byName[name]
 		if title, start := strings.CutPrefix(msg, "⭐ Run "); start {
 			if job == nil {
-				job = &jobLog{Name: name}
+				job = &jobLog{Name: prefix + name}
 				byName[name] = job
 				jobs = append(jobs, job)
 			}

@@ -47,7 +47,7 @@ The application pairs `sources.run_id` with `runs.id`. The primary key limits ea
 | `runs.sha` | Full commit SHA selected for this attempt. |
 | `runs.started` | Start time in Unix milliseconds. |
 | `runs.finished` | End time in Unix milliseconds. Stays `NULL` until the runner records completion. |
-| `runs.status` | The runner starts with `running` and finishes with `passed`, `failed`, or `skipped` (no workflow file). |
+| `runs.status` | The runner starts with `running` and finishes with `passed`, `failed`, or `skipped` (no workflow files). |
 | `runs.output` | Combined log, initially empty. The runner keeps the first 1 MiB and appends a marker when the limit is reached. |
 | `sources.run_id` | ID of the attempt that uses this source. |
 | `sources.url` | Backlog SSH clone URL, such as `demo@demo.git.backlog.com:/DEMO/app.git`. |

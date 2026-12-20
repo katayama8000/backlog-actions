@@ -118,6 +118,21 @@ jobs:
 
 The server waits for act, streams output to the server log, and records the exit code. The demo maps ubuntu-latest to node:26.15.1-trixie-slim and disables the Docker socket mount. This is not a sandbox for untrusted code. Do not expose this server through a tunnel.
 
+## Multiple workflow files
+
+Place trusted push workflows directly in `.backlog/workflows/`. For example:
+
+```text
+.backlog/workflows/
+├── 01-lint.yml
+├── 02-test.yaml
+└── 03-build.yml
+```
+
+The runner invokes `act push` once per regular `.yml` or `.yaml` file in filename order. It ignores nested files and symlinks. All files share one checkout, a five-minute build deadline and one history entry. With multiple files, job titles include the filename.
+
+A failure marks the whole run as failed. Later files still run while time remains. **Do not rely on filename order to gate a deployment.** Use job dependencies within one workflow for steps that require earlier success. A retry runs all files again.
+
 ## Run a trusted Backlog Git commit manually
 
 Use an SSH key registered with Backlog and verify the Git host key before connecting. With Docker running and act installed, replace the sample URL and SHA with your own trusted repository and reviewed branch tip.
@@ -126,7 +141,7 @@ Use an SSH key registered with Backlog and verify the Git host key before connec
 go run . run demo@demo.git.backlog.com:/DEMO/app.git main 0123456789abcdef0123456789abcdef01234567
 ```
 
-This command runs once without starting the webhook server. It verifies the branch tip, clones the commit into a temporary directory, runs `.backlog/workflows/ci.yml` if present, and removes the directory. A failed workflow returns a nonzero status. Include `actions/checkout@v7.0.1` before steps that need repository files. Only use this command with code you trust.
+This command runs once without starting the webhook server. It verifies the branch tip, clones the commit into a temporary directory, runs the workflow files if present, and removes the directory. A failed workflow returns a nonzero status. Include `actions/checkout@v7.0.1` before steps that need repository files. Only use this command with code you trust.
 
 ## Trigger a trusted build from a project webhook
 
@@ -145,7 +160,7 @@ To share one project webhook across repositories, append their trusted SSH URLs 
 go run . serve demo@demo.git.backlog.com:/DEMO/app.git main demo@demo.git.backlog.com:/DEMO/web.git
 ```
 
-All URLs must use the same Backlog host and project key. Each repository must have a unique name. The branch applies to every repository. The receiver looks up the configured URL by repository name and ignores unlisted repositories. The worker checks each selected commit for `.backlog/workflows/ci.yml` and records a skipped run if the file is absent.
+All URLs must use the same Backlog host and project key. Each repository must have a unique name. The branch applies to every repository. The receiver looks up the configured URL by repository name and ignores unlisted repositories. The worker records a skipped run if the selected commit has no workflow files.
 
 The server accepts only matching project, repository and branch names. It returns HTTP 202 for a queued push, 204 for ignored events, and 503 when all eight waiting slots are full. One worker verifies the current branch tip against the reported commit IDs before checkout. The queue lives in memory, so restarting loses pending work. Repeated notifications can run the same commit again. Check the server output for the final result.
 

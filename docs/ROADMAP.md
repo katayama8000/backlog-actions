@@ -15,6 +15,7 @@ The first milestone is to run a simple workflow on a push to a trusted Backlog G
 - [x] **4a. Run a trusted workflow locally.** Use [act](https://github.com/nektos/act) with Docker to execute `.backlog/workflows/ci.yml`. Start with a single `echo` step. Capture the logs and exit code.
 
 - [ ] **4b. Isolate the runner** before accepting external triggers.
+- [x] **4c. Run multiple workflow files.** Execute top-level YAML files in order and combine the results in one run.
 
 ## After the first successful run
 

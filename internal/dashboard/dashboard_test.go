@@ -205,3 +205,10 @@ func TestRunFilters(t *testing.T) {
 		t.Fatal("expected three runs")
 	}
 }
+
+func TestSameJobInDifferentFiles(t *testing.T) {
+	jobs := groupLogs("Workflow file: \"a.yml\"\n[CI/test] ⭐ Run Main first\nWorkflow file: \"b.yaml\"\n[CI/test] ⭐ Run Main second\n")
+	if len(jobs) != 2 || jobs[0].Name != "a.yml · CI/test" || jobs[1].Name != "b.yaml · CI/test" {
+		t.Fatal("workflow logs were merged")
+	}
+}
