@@ -1,15 +1,17 @@
-package main
+package dashboard
 
 import (
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"backlog-actions/internal/history"
 )
 
 func TestDashboard(t *testing.T) {
 	t.Setenv("RUNS_DB", filepath.Join(t.TempDir(), "test.db"))
-	db, err := openHistory()
+	db, err := history.Open()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +34,7 @@ func TestDashboard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	log := runLog{db: db, id: 1}
+	log := history.NewLog(db, 1)
 	log.Write([]byte("\x1b[31m<script>alert(1)</script>\x1b[0m"))
 	list := get("/", 200)
 	if !strings.Contains(list, `href="/runs/1"`) || strings.Contains(list, "alert(1)") {

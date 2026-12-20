@@ -4,6 +4,16 @@ A small Go prototype for running CI on Backlog Git. The goal is to run workflows
 
 Today, the server listens on localhost and logs Git pushes from Backlog project webhooks. The default endpoint has no authentication. Keep it local, use only trusted repositories, and leave workflow execution disabled unless testing.
 
+## Project layout
+
+- `main.go` selects the command and listening address.
+- `internal/ci/` handles webhooks, Git checkout and workflow execution.
+- `internal/history/` stores run status and logs in SQLite.
+- `internal/dashboard/` serves the run list and log detail page.
+- `docs/` contains the development roadmap.
+
+Tests live next to the code they cover. Run the suite with `go test ./...`.
+
 ## Run with Docker Compose
 
 Use Docker Compose v2 with Linux containers. The multi-stage build uses Go 1.27.5 with CGO for SQLite, verifies the act 0.2.99 release checksum, and runs as a non-root user on Debian trixie. It supports Linux arm64 and amd64.
@@ -66,11 +76,11 @@ Change `12` to `18` to simulate a pull request. The server returns 204 again and
 
 Press Ctrl+C in the first terminal to stop the server.
 
-See the [roadmap](ROADMAP.md) for the next steps.
+See the [roadmap](docs/ROADMAP.md) for the next steps.
 
 ## Verify a local branch tip
 
-To try the check with two real commits and a simulated notification, run `go test -v -run TestVerifiedTip`. The test creates temporary Git repositories and needs no network access.
+To try the check with two real commits and a simulated notification, run `go test ./internal/ci -v -run TestVerifiedTip`. The test creates temporary Git repositories and needs no network access.
 
 To enable verification in the server, point it at a local Git repository and specify the matching Backlog project and repository.
 
@@ -85,7 +95,7 @@ Use full commit IDs in the notification. The server logs the current branch tip 
 Install Git, Docker and act (tested with 0.2.99). With a Docker engine running, try the integration test:
 
 ```sh
-TEST_ACT=1 go test -count=1 -v -run '^TestVerifiedTip$'
+TEST_ACT=1 go test ./internal/ci -count=1 -v -run '^TestVerifiedTip$'
 ```
 
 The test uses temporary repositories, simulates a push, and runs a greeting and an intentional failure. The first run downloads the Node image. For OrbStack, set `DOCKER_HOST="unix://$HOME/.orbstack/run/docker.sock"` if needed.

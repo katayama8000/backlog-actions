@@ -1,4 +1,4 @@
-package main
+package ci
 
 import (
 	"bytes"
@@ -84,7 +84,7 @@ jobs:
 	defer log.SetOutput(log.Writer())
 	log.SetOutput(&logs)
 	body := fmt.Sprintf(`{"type":12,"project":{"projectKey":"DEMO"},"content":{"repository":{"name":"app"},"ref":%q,"revisions":[{"rev":%q},{"rev":%q}]}}`, ref, first, second)
-	handleWebhook(httptest.NewRecorder(), httptest.NewRequest("POST", "/webhook", strings.NewReader(body)))
+	HandleWebhook(httptest.NewRecorder(), httptest.NewRequest("POST", "/webhook", strings.NewReader(body)))
 	if !strings.Contains(logs.String(), "Checked out "+second) {
 		t.Fatal(logs.String())
 	}

@@ -1,4 +1,4 @@
-package main
+package ci
 
 import (
 	"crypto/subtle"
@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-func serveRemote(repo, branch string) error {
+func Serve(addr, repo, branch string) error {
 	project, name, err := repositoryNames(repo)
 	if err != nil {
 		return err
@@ -28,7 +28,7 @@ func serveRemote(repo, branch string) error {
 			}
 		}
 	}()
-	server := http.Server{Addr: listenAddress("8080"), Handler: remoteHandler(project, name, branch, token, jobs), ReadTimeout: 10 * time.Second}
+	server := http.Server{Addr: addr, Handler: remoteHandler(project, name, branch, token, jobs), ReadTimeout: 10 * time.Second}
 	log.Printf("Listening on %s for %s/%s %s", server.Addr, project, name, branch)
 	return server.ListenAndServe()
 }

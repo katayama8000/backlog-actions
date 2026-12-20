@@ -1,12 +1,8 @@
-package main
+package history
 
 import (
 	"bytes"
-	"context"
 	"database/sql"
-	"errors"
-	"fmt"
-	"io"
 	"log"
 	"os"
 	"time"
@@ -14,7 +10,7 @@ import (
 	_ "github.com/mattn/go-sqlite3"
 )
 
-func openHistory() (*sql.DB, error) {
+func Open() (*sql.DB, error) {
 	path := os.Getenv("RUNS_DB")
 	if path == "" {
 		path = "runs.db"
@@ -65,43 +61,23 @@ func (r *runLog) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-func recordedBuild(ctx context.Context, repo, label, branch, sha string, output io.Writer) (err error) {
-	db, err := openHistory()
-	if err != nil {
-		return err
-	}
-	defer db.Close()
+func NewLog(db *sql.DB, id int64) *runLog { return &runLog{db: db, id: id} }
+
+func Start(db *sql.DB, label, branch, sha string) (*runLog, error) {
 	result, err := db.Exec("INSERT INTO runs(repo,branch,sha,started,status) VALUES(?,?,?,?,'running')", label, branch, sha, time.Now().UnixMilli())
 	if err != nil {
-		return err
+		return nil, err
 	}
 	id, err := result.LastInsertId()
 	if err != nil {
-		return err
+		return nil, err
 	}
-	record := &runLog{db: db, id: id}
-	out := io.MultiWriter(output, record)
-	defer func() {
-		status := "passed"
-		if errors.Is(err, errNoWorkflow) {
-			status = "skipped"
-			fmt.Fprintln(out, err)
-			err = nil
-		} else if err != nil {
-			status = "failed"
-			fmt.Fprintln(out, err)
-		}
-		_, saveErr := db.Exec("UPDATE runs SET status=?,finished=?,output=? WHERE id=?", status, time.Now().UnixMilli(), record.buf.String(), id)
-		err = errors.Join(err, saveErr)
-	}()
-	dir, err := os.MkdirTemp("", "backlog-actions-*")
-	if err != nil {
-		return err
-	}
-	defer os.RemoveAll(dir)
-	if err = checkout(ctx, repo, branch, sha, dir); err != nil {
-		return fmt.Errorf("checkout: %w", err)
-	}
-	fmt.Fprintf(out, "Checked out %s\n", sha)
-	return runWorkflow(ctx, dir, out)
+
+	return NewLog(db, id), nil
+}
+
+func (r *runLog) Finish(status string) error {
+	_, saveErr := r.db.Exec("UPDATE runs SET status=?,finished=?,output=? WHERE id=?", status, time.Now().UnixMilli(), r.buf.String(), r.id)
+
+	return saveErr
 }

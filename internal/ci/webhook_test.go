@@ -1,4 +1,4 @@
-package main
+package ci
 
 import (
 	"bytes"
@@ -30,7 +30,7 @@ func TestWebhook(t *testing.T) {
 			defer log.SetOutput(log.Writer())
 			log.SetOutput(&out)
 			w := httptest.NewRecorder()
-			handleWebhook(w, httptest.NewRequest("POST", "/webhook", strings.NewReader(tc.body)))
+			HandleWebhook(w, httptest.NewRequest("POST", "/webhook", strings.NewReader(tc.body)))
 			got := out.String()
 			if w.Code != tc.status || !strings.Contains(got, tc.want) || (tc.want == "" && got != "") || strings.Contains(got, "private") {
 				t.Fatalf("status=%d log=%q", w.Code, got)

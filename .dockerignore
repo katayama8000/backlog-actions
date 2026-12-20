@@ -1,5 +1,7 @@
 **
 !go.mod
 !go.sum
-!*.go
-!dashboard.html
+!main.go
+!internal/**/*.go
+!internal/dashboard/dashboard.html
+**/*_test.go

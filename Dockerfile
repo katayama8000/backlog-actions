@@ -3,7 +3,8 @@ FROM golang:1.27.5-trixie AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
-COPY *.go dashboard.html ./
+COPY main.go ./
+COPY internal/ ./internal/
 RUN --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=1 go build -trimpath -o /out/backlog-actions .
 

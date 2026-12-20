@@ -1,4 +1,4 @@
-package main
+package dashboard
 
 import (
 	"database/sql"
@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"regexp"
 	"time"
+
+	"backlog-actions/internal/history"
 )
 
 //go:embed dashboard.html
@@ -20,14 +22,14 @@ type runRow struct {
 	Repo, Branch, SHA, Status, Started, Duration, Output string
 }
 
-func serveDashboard() error {
-	db, err := openHistory()
+func Serve(addr string) error {
+	db, err := history.Open()
 	if err != nil {
 		return err
 	}
 	defer db.Close()
-	log.Printf("Dashboard: http://%s", listenAddress("8081"))
-	return http.ListenAndServe(listenAddress("8081"), dashboardHandler(db))
+	log.Printf("Dashboard: http://%s", addr)
+	return http.ListenAndServe(addr, dashboardHandler(db))
 }
 
 func dashboardHandler(db *sql.DB) http.Handler {

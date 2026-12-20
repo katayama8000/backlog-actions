@@ -1,4 +1,4 @@
-package main
+package ci
 
 import (
 	"strings"
@@ -13,7 +13,7 @@ func TestInvalidRunArguments(t *testing.T) {
 		{"demo@demo.git.backlog.com:/DEMO/app.git", "../bad", strings.Repeat("a", 40)},
 		{"-upload-pack=bad", "main", strings.Repeat("a", 40)},
 	} {
-		if err := runOnce(args); err == nil {
+		if err := Run(args); err == nil {
 			t.Fatalf("accepted %v", args)
 		}
 	}

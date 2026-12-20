@@ -1,17 +1,19 @@
-package main
+package ci
 
 import (
 	"context"
 	"errors"
 	"fmt"
-
+	"io"
 	"os"
 	"regexp"
 	"time"
+
+	"backlog-actions/internal/history"
 )
 
 // The repository and expected commit come from the operator, never from a webhook.
-func runOnce(args []string) error {
+func Run(args []string) error {
 	if len(args) != 3 {
 		return errors.New("usage: backlog-actions run <backlog-ssh-url> <branch> <full-sha>")
 	}
@@ -46,4 +48,40 @@ func repositoryNames(repo string) (string, string, error) {
 		return "", "", errors.New("expected a Backlog SSH URL such as demo@demo.git.backlog.com:/DEMO/app.git")
 	}
 	return parts[4], parts[5], nil
+}
+
+func recordedBuild(ctx context.Context, repo, label, branch, sha string, output io.Writer) (err error) {
+	db, err := history.Open()
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	record, err := history.Start(db, label, branch, sha)
+	if err != nil {
+		return err
+	}
+	out := io.MultiWriter(output, record)
+	defer func() {
+		status := "passed"
+		if errors.Is(err, errNoWorkflow) {
+			status = "skipped"
+			fmt.Fprintln(out, err)
+			err = nil
+		} else if err != nil {
+			status = "failed"
+			fmt.Fprintln(out, err)
+		}
+		saveErr := record.Finish(status)
+		err = errors.Join(err, saveErr)
+	}()
+	dir, err := os.MkdirTemp("", "backlog-actions-*")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(dir)
+	if err = checkout(ctx, repo, branch, sha, dir); err != nil {
+		return fmt.Errorf("checkout: %w", err)
+	}
+	fmt.Fprintf(out, "Checked out %s\n", sha)
+	return runWorkflow(ctx, dir, out)
 }
