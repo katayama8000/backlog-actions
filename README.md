@@ -2,7 +2,7 @@
 
 A small Go prototype for running CI on Backlog Git. The goal is to run workflows from `.backlog/workflows/` on each push.
 
-Today, the server listens on localhost and logs Git pushes from Backlog project webhooks. It has no authentication and does not run workflows yet. Keep it local while testing.
+Today, the server listens on localhost and logs Git pushes from Backlog project webhooks. It has no authentication. Keep it local, use only trusted repositories, and leave workflow execution disabled unless testing.
 
 ## Try it locally
 
@@ -51,4 +51,28 @@ To enable verification in the server, point it at a local Git repository and spe
 LOCAL_GIT_DIR=/absolute/path/to/app BACKLOG_PROJECT=DEMO BACKLOG_REPO=app go run .
 ```
 
-Use full commit IDs in the notification. The server logs the current branch tip only if it appears in the reported commits. If the branch has advanced beyond those commits, the server skips verification. For a matching tip, the server makes a shallow clone in a temporary directory, checks out the verified commit, and removes the directory when the request ends. It does not run workflows.
+Use full commit IDs in the notification. The server logs the current branch tip only if it appears in the reported commits. If the branch has advanced beyond those commits, the server skips verification. For a matching tip, the server makes a shallow clone in a temporary directory, checks out the verified commit, and removes the directory when the request ends. By default it stops there.
+
+## Run a local workflow
+
+Install Git, Docker and act (tested with 0.2.99). With a Docker engine running, try the integration test:
+
+```sh
+TEST_ACT=1 go test -count=1 -v -run '^TestVerifiedTip$'
+```
+
+The test uses temporary repositories, simulates a push, and runs a greeting and an intentional failure. The first run downloads the Node image. For OrbStack, set `DOCKER_HOST="unix://$HOME/.orbstack/run/docker.sock"` if needed.
+
+To run workflows in the server, add `RUN_ACT=1` to the local repository command above. Commit this file as `.backlog/workflows/ci.yml` in the trusted test repository:
+
+```yaml
+name: Hello
+on: push
+jobs:
+  hello:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Hello Backlog Actions!"
+```
+
+The server waits for act, streams output to the server log, and records the exit code. The demo maps ubuntu-latest to node:22-bookworm-slim and disables the Docker socket mount. This is not a sandbox for untrusted code. Do not expose this server through a tunnel.

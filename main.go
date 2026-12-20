@@ -86,6 +86,15 @@ func handleWebhook(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			log.Printf("Checked out %s", sha)
+			if os.Getenv("RUN_ACT") == "1" {
+				runCtx, stop := context.WithTimeout(r.Context(), 5*time.Minute)
+				defer stop()
+				if err := runWorkflow(runCtx, dir, log.Writer()); err != nil {
+					log.Printf("Workflow failed: %v", err)
+					http.Error(w, "workflow failed", http.StatusInternalServerError)
+					return
+				}
+			}
 		}
 	}
 	w.WriteHeader(http.StatusNoContent)

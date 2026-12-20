@@ -8,7 +8,9 @@ The first milestone is to run a simple workflow on a push to a trusted Backlog G
 - [ ] **2c. Check a live Backlog notification.** Compare a real multi-commit push with the notification and check how to identify the exact commit to build.
 - [x] **3a. Check out a local commit.** Use a fresh shallow clone for each matching push and remove it after the request.
 - [ ] **3b. Connect to Backlog Git.** Authenticate incoming requests and restrict builds to an approved repository. Fetch the exact commit into a temporary directory and clean up after each run.
-- [ ] **4. Run the workflow.** Use [act](https://github.com/nektos/act) in an isolated runner to execute `.backlog/workflows/ci.yml`. Start with a single `echo` step. Capture the logs and exit code.
+- [x] **4a. Run a trusted workflow locally.** Use [act](https://github.com/nektos/act) with Docker to execute `.backlog/workflows/ci.yml`. Start with a single `echo` step. Capture the logs and exit code.
+
+- [ ] **4b. Isolate the runner** before accepting external triggers.
 
 ## After the first successful run
 

@@ -35,7 +35,21 @@ func TestVerifiedTip(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(local, "example.txt"), []byte("hello"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	git("add", "example.txt")
+	if err := os.MkdirAll(filepath.Join(local, ".backlog/workflows"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	const yaml = `name: Hello
+on: push
+jobs:
+  hello:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Hello Backlog Actions!"
+`
+	if err := os.WriteFile(filepath.Join(local, ".backlog/workflows/ci.yml"), []byte(yaml), 0600); err != nil {
+		t.Fatal(err)
+	}
+	git("add", "example.txt", ".backlog")
 	second := commit("second")
 	const ref = "refs/heads/feature/demo"
 	git("push", remote, ref)
@@ -56,6 +70,11 @@ func TestVerifiedTip(t *testing.T) {
 		t.Fatal("expected a shallow clone")
 	}
 	tmp := t.TempDir()
+	live := os.Getenv("TEST_ACT") == "1"
+	t.Setenv("RUN_ACT", "0")
+	if live {
+		t.Setenv("RUN_ACT", "1")
+	}
 	t.Setenv("TMPDIR", tmp)
 	t.Setenv("LOCAL_GIT_DIR", remote)
 	t.Setenv("BACKLOG_PROJECT", "DEMO")
@@ -69,6 +88,21 @@ func TestVerifiedTip(t *testing.T) {
 		t.Fatal(logs.String())
 	}
 
+	if live {
+		t.Log(logs.String())
+		if !strings.Contains(logs.String(), "| Hello Backlog Actions!") || !strings.Contains(logs.String(), "act exit code: 0") {
+			t.Fatal("workflow did not succeed")
+		}
+	}
+	if live {
+		failing := strings.Replace(yaml, `echo "Hello Backlog Actions!"`, "exit 1", 1)
+		if err := os.WriteFile(filepath.Join(dir, ".backlog/workflows/ci.yml"), []byte(failing), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := runWorkflow(t.Context(), dir, &logs); err == nil || !strings.Contains(logs.String(), "act exit code: 1") {
+			t.Fatal(logs.String())
+		}
+	}
 	if entries, err := os.ReadDir(tmp); err != nil || len(entries) != 0 {
 		t.Fatalf("temporary files: %v %v", entries, err)
 	}
