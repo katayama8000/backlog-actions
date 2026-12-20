@@ -143,6 +143,8 @@ The server accepts only matching project, repository and branch names. It return
 
 ## View run history
 
+Upgrading an existing installation? Follow the [database upgrade notes](docs/DATABASE.md#upgrading-existing-history) before starting either process.
+
 Build with CGO enabled and a C compiler installed for the SQLite driver. In a second terminal, from the same directory as the runner, start the local dashboard:
 
 ```sh

@@ -21,21 +21,21 @@ func Retry(db *sql.DB, id int64) (int64, error) {
 	}
 	defer tx.Rollback()
 	var next int64
-	var repo, label, branch, sha string
-	err = tx.QueryRow(`INSERT INTO runs(repo,branch,sha,status,started)
- SELECT r.repo,r.branch,r.sha,'running',? FROM runs r JOIN sources s ON s.run_id=r.id
+	var repo, space, project, name, branch, sha string
+	err = tx.QueryRow(`INSERT INTO runs(space,project,repository,branch,sha,status,started)
+ SELECT r.space,r.project,r.repository,r.branch,r.sha,'running',? FROM runs r JOIN sources s ON s.run_id=r.id
  WHERE r.id=? AND r.status='failed' AND NOT EXISTS (
- SELECT 1 FROM runs active WHERE active.repo=r.repo AND active.branch=r.branch
+ SELECT 1 FROM runs active WHERE active.space=r.space AND active.project=r.project AND active.repository=r.repository AND active.branch=r.branch
  AND active.sha=r.sha AND active.status='running')
- RETURNING id,repo,branch,sha`, time.Now().UnixMilli(), id).Scan(&next, &label, &branch, &sha)
+ RETURNING id,space,project,repository,branch,sha`, time.Now().UnixMilli(), id).Scan(&next, &space, &project, &name, &branch, &sha)
 	if err != nil {
 		return 0, err
 	}
 	if err = tx.QueryRow("SELECT url FROM sources WHERE run_id=?", id).Scan(&repo); err != nil {
 		return 0, err
 	}
-	project, name, err := repositoryNames(repo)
-	if err != nil || project+"/"+name != label || !regexp.MustCompile("^[a-f0-9]{40}$").MatchString(sha) {
+	sp, p, n, ok := history.ParseSource(repo)
+	if !ok || sp != space || p != project || n != name || !regexp.MustCompile("^[a-f0-9]{40}$").MatchString(sha) {
 		return 0, errors.New("invalid retry source")
 	}
 	if _, err = tx.Exec("INSERT INTO sources(run_id,url) VALUES(?,?)", next, repo); err != nil {

@@ -25,10 +25,7 @@ func Open() (*sql.DB, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	_, err = db.Exec(`CREATE TABLE IF NOT EXISTS runs (
- id INTEGER PRIMARY KEY, repo TEXT, branch TEXT, sha TEXT,
- started INTEGER, finished INTEGER, status TEXT, output TEXT DEFAULT ''
- ); CREATE TABLE IF NOT EXISTS sources (run_id INTEGER PRIMARY KEY, url TEXT NOT NULL)`)
+	err = initSchema(db)
 	if err != nil {
 		db.Close()
 		return nil, err
@@ -69,7 +66,8 @@ func Start(db *sql.DB, label, branch, sha, source string) (*RunLog, error) {
 		return nil, err
 	}
 	defer tx.Rollback()
-	result, err := tx.Exec("INSERT INTO runs(repo,branch,sha,started,status) VALUES(?,?,?,?,'running')", label, branch, sha, time.Now().UnixMilli())
+	space, project, name := identity(label, source)
+	result, err := tx.Exec("INSERT INTO runs(space,project,repository,branch,sha,started,status) VALUES(?,?,?,?,?,?,'running')", space, project, name, branch, sha, time.Now().UnixMilli())
 	if err != nil {
 		return nil, err
 	}

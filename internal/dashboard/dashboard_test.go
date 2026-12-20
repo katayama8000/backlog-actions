@@ -38,7 +38,7 @@ func TestDashboard(t *testing.T) {
 		t.Fatal("missing dashboard favicon")
 	}
 	get("/runs/404", 404)
-	_, err = db.Exec("insert into runs(repo,branch,sha,status,started) values('DEMO/app','main','123456789','running',100)")
+	_, err = db.Exec("insert into runs(project,repository,branch,sha,status,started) values('DEMO','app','main','123456789','running',100)")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,11 +138,11 @@ func TestRetry(t *testing.T) {
 		t.Fatal("missing button")
 	}
 	request("POST", "https://example.org", 403)
-	if _, err := db.Exec("INSERT INTO runs(repo,branch,sha,status) SELECT repo,branch,sha,'running' FROM runs WHERE id=1"); err != nil {
+	if _, err := db.Exec("INSERT INTO runs(space,project,repository,branch,sha,status) SELECT space,project,repository,branch,sha,'running' FROM runs WHERE id=1"); err != nil {
 		t.Fatal(err)
 	}
 	request("POST", origin, 409)
-	if _, err := db.Exec("UPDATE runs SET status='passed' WHERE id=2"); err != nil {
+	if _, err := db.Exec("UPDATE runs SET space='other' WHERE id=2"); err != nil {
 		t.Fatal(err)
 	}
 	if request("POST", origin, 303).Header().Get("Location") != "/runs/3" {

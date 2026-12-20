@@ -82,10 +82,11 @@ func handler(db *sql.DB, retries bool) http.Handler {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'")
 		id := r.PathValue("id")
-		query := "SELECT id,repo,branch,sha,status,started,finished,'',0 FROM runs ORDER BY id DESC LIMIT 100"
+		const columns = "SELECT id,concat_ws('/',nullif(space,''),nullif(project,''),repository),branch,sha,status,started,finished,"
+		query := columns + "'',0 FROM runs ORDER BY id DESC LIMIT 100"
 		var args []any
 		if id != "" {
-			query = "SELECT id,repo,branch,sha,status,started,finished,output,EXISTS(SELECT 1 FROM sources WHERE run_id=runs.id) FROM runs WHERE id=?"
+			query = columns + "output,EXISTS(SELECT 1 FROM sources WHERE run_id=runs.id) FROM runs WHERE id=?"
 			args = []any{id}
 		}
 		rows, err := db.Query(query, args...)

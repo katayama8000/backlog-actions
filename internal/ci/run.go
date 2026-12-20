@@ -42,12 +42,11 @@ func build(repo, branch string, commits []string) error {
 }
 
 func repositoryNames(repo string) (string, string, error) {
-	pattern := regexp.MustCompile(`^([a-zA-Z0-9-]+)@([a-zA-Z0-9-]+)\.git\.backlog\.(com|jp):/([A-Za-z0-9_-]+)/([A-Za-z0-9_.-]+)\.git$`)
-	parts := pattern.FindStringSubmatch(repo)
-	if parts == nil || parts[1] != parts[2] {
+	_, project, name, ok := history.ParseSource(repo)
+	if !ok {
 		return "", "", errors.New("expected a Backlog SSH URL such as demo@demo.git.backlog.com:/DEMO/app.git")
 	}
-	return parts[4], parts[5], nil
+	return project, name, nil
 }
 
 func recordedBuild(ctx context.Context, repo, label, branch, sha string, output io.Writer) (err error) {

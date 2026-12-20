@@ -4,6 +4,12 @@ Each attempt gets one row in `runs`. When the runner knows the Backlog SSH URL, 
 
 The runner and dashboard share `runs.db` in the working directory by default. Set `RUNS_DB` to the same absolute path in both processes to use another file. [history.Open](../internal/history/history.go) creates missing tables at startup.
 
+## Upgrading existing history
+
+Stop older processes before upgrading the runner and dashboard together. Back up `runs.db` first. On first open, the [schema migration](../internal/history/schema.go) splits the old `repo` label into `project` and `repository` in one transaction. A matching saved SSH URL supplies the space ID. A label without a slash stays intact in `repository`. Run IDs, logs and results stay unchanged.
+
+The dashboard shows `demo/DEMO/app` when all three fields are known and omits missing fields. Older binaries expect the removed `repo` column.
+
 ## Relationships
 
 ```mermaid
@@ -11,7 +17,9 @@ erDiagram
     runs ||--o| sources : "has an optional source"
     runs {
         INTEGER id PK
-        TEXT repo
+        TEXT space
+        TEXT project
+        TEXT repository
         TEXT branch
         TEXT sha
         INTEGER started
@@ -32,7 +40,9 @@ The application pairs `sources.run_id` with `runs.id`. The primary key limits ea
 | Column | Meaning |
 | --- | --- |
 | `runs.id` | SQLite-generated run number shown in the dashboard. |
-| `runs.repo` | Project key and repository name, such as `DEMO/app`. |
+| `runs.space` | Backlog space ID from the SSH host, such as `demo`. Empty when unknown. |
+| `runs.project` | Backlog project key, such as `DEMO`. |
+| `runs.repository` | Repository name within the project, such as `app`. |
 | `runs.branch` | Branch name, such as `main`. |
 | `runs.sha` | Full commit SHA selected for this attempt. |
 | `runs.started` | Start time in Unix milliseconds. |
@@ -46,7 +56,7 @@ The [dashboard](../internal/dashboard/logs.go) groups the stored log into jobs a
 
 ## What happens on retry?
 
-[Retry](../internal/ci/retry.go) requires a failed run with a saved source. It rejects a retry if the same repository label, branch and SHA already have a running attempt.
+[Retry](../internal/ci/retry.go) requires a failed run with a saved source. It rejects a retry if the same space, project, repository, branch and SHA already have a running attempt.
 
 For example, retrying run #12 might create run #13. The new attempt copies the repository, branch, SHA and SSH URL in one transaction. It gets its own timestamps, status and log. Run #12 keeps its original result. The schema does not store a parent run ID.
 
@@ -55,7 +65,9 @@ For example, retrying run #12 might create run #13. The new attempt copies the r
 ```sql
 CREATE TABLE IF NOT EXISTS runs (
     id       INTEGER PRIMARY KEY,
-    repo     TEXT,
+    space    TEXT NOT NULL DEFAULT '',
+    project  TEXT NOT NULL DEFAULT '',
+    repository TEXT,
     branch   TEXT,
     sha      TEXT,
     started  INTEGER,
