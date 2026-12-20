@@ -4,27 +4,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 {{if .Refresh}}<meta http-equiv="refresh" content="3">{{end}}
 <title>Workflow runs · Backlog Actions</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f6f8fa;color:#172d33;font:15px/1.5 system-ui,sans-serif}
-header{background:#132e32;color:white}nav,main{max-width:1024px;margin:auto;padding:0 24px}
-nav,section,.line,.row{display:flex;align-items:center;gap:16px}nav{height:68px;font-weight:650;font-size:17px}
-svg{vertical-align:middle;margin-right:9px}a{color:inherit;text-decoration:none}
-small{font-size:13px;color:#576e76}nav small{color:#b3d2d0;margin-left:auto;font-weight:400}
-main{padding-top:44px}section{justify-content:space-between;margin-bottom:22px}
-h1{font-size:30px;letter-spacing:-1px;margin:0}h2{font-size:17px;margin:0 0 6px}
-.panel,.refresh{border:1px solid #d9e2e5;border-radius:12px;background:white;overflow:hidden}
-.refresh{padding:7px 14px;font-size:14px;border-radius:8px}
-.row{padding:22px 24px;flex-wrap:wrap}.row+.row{border-top:1px solid #e5ebed}
-a.row:hover,.refresh:hover{background:#edf9f5}.line{gap:10px;flex-wrap:wrap}
-.badge{font-size:13px;font-weight:650;border-radius:16px;padding:4px 12px;text-transform:capitalize}
-.passed{background:#daf6e8;color:#086446}.failed{background:#ffe4e4;color:#a12935}
-.running{background:#dceeff;color:#135795}.skipped{background:#edf0f3;color:#526269}
-.meta{margin-left:auto;text-align:right}code,pre{font:13px/1.75 ui-monospace,monospace}
-code{color:#45626a;overflow-wrap:anywhere}.branch{background:#eff4f7;border-radius:5px;padding:0 6px}
-pre{margin:0;color:#dbf4ea;background:#12272d;padding:24px;white-space:pre-wrap;overflow-wrap:anywhere}
-.empty{text-align:center;padding:64px 18px}.back{display:inline-block;color:#06775f;margin-bottom:20px}
-@media(max-width:650px){.meta{margin:0;text-align:left;width:100%}main{padding:24px 14px}.row{padding:16px}h1{font-size:24px}nav small{display:none}h2{overflow-wrap:anywhere}}
-</style>
+<link rel="stylesheet" href="/dashboard.css">
 <header><nav><a href="/"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true"><rect width="28" height="28" rx="8" fill="#57e2b1"/><path d="m7 14 5 5 9-10" stroke="#132e32" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Backlog Actions</a><small>Local runner</small></nav></header>
 <main>
 {{if .Detail}}<a href="/" class="back">← All runs</a>{{end}}

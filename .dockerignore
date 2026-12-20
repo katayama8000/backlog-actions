@@ -4,4 +4,5 @@
 !main.go
 !internal/**/*.go
 !internal/dashboard/dashboard.html
+!internal/dashboard/dashboard.css
 **/*_test.go

@@ -1,11 +1,12 @@
 * text=auto eol=lf
 
 *.go text diff=golang
-*.html text
+*.html text linguist-detectable
+*.css text linguist-detectable
 *.md text
-*.yml text
-*.yaml text
-Dockerfile text
+*.yml text linguist-detectable
+*.yaml text linguist-detectable
+Dockerfile text linguist-detectable
 .dockerignore text
 .gitattributes text
 .gitignore text

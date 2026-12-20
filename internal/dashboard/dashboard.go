@@ -14,6 +14,10 @@ import (
 
 //go:embed dashboard.html
 var page string
+
+//go:embed dashboard.css
+var stylesheet []byte
+
 var dashboard = template.Must(template.New("runs").Parse(page))
 var ansi = regexp.MustCompile("\x1b" + `\[[0-9;]*m`)
 
@@ -34,9 +38,13 @@ func Serve(addr string) error {
 
 func dashboardHandler(db *sql.DB) http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /dashboard.css", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/css; charset=utf-8")
+		w.Write(stylesheet)
+	})
 	show := func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; frame-ancestors 'none'")
 		id := r.PathValue("id")
 		query := "SELECT id,repo,branch,sha,status,started,finished,'' FROM runs ORDER BY id DESC LIMIT 100"
 		var args []any
