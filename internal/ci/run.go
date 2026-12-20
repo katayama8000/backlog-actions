@@ -69,7 +69,7 @@ func executeBuild(ctx context.Context, repo, branch, sha string, output io.Write
 	out := io.MultiWriter(output, record)
 	defer func() {
 		status := "passed"
-		if errors.Is(err, errNoWorkflow) {
+		if errors.Is(err, errNoWorkflow) || errors.Is(err, errNoMatch) {
 			status = "skipped"
 			fmt.Fprintln(out, err)
 			err = nil
@@ -89,5 +89,5 @@ func executeBuild(ctx context.Context, repo, branch, sha string, output io.Write
 		return fmt.Errorf("checkout: %w", err)
 	}
 	fmt.Fprintf(out, "Checked out %s\n", sha)
-	return runWorkflows(ctx, dir, out)
+	return runWorkflows(ctx, dir, branch, sha, out)
 }

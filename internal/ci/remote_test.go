@@ -8,6 +8,7 @@ import (
 )
 
 func TestRemoteWebhook(t *testing.T) {
+	t.Setenv("BACKLOG_EXTRA_BRANCHES", "develop")
 	const body = `{"type":12,"project":{"projectKey":"DEMO"},"content":{
  "repository":{"name":"app"},"ref":"refs/heads/main","revisions":[{"rev":"abc"},{"rev":"def"}]}}`
 	const app = "demo@demo.git.backlog.com:/DEMO/app.git"
@@ -47,9 +48,12 @@ func TestRemoteWebhook(t *testing.T) {
 	}
 
 	w := httptest.NewRecorder()
-	handler.ServeHTTP(w, httptest.NewRequest("POST", "/webhook/secret", strings.NewReader(strings.Replace(body, "app", "web", 1))))
-	if w.Code != 202 || len(jobs) != 1 || (<-jobs).repo != web {
+	handler.ServeHTTP(w, httptest.NewRequest("POST", "/webhook/secret", strings.NewReader(strings.Replace(strings.Replace(body, "app", "web", 1), "main", "develop", 1))))
+	if w.Code != 202 || len(jobs) != 1 {
 		t.Fatal("second repository routed incorrectly")
+	}
+	if got := <-jobs; got.repo != web || got.branch != "develop" {
+		t.Fatal("wrong branch or repository")
 	}
 }
 
@@ -63,6 +67,7 @@ func TestProjectRepos(t *testing.T) {
 }
 
 func TestDiscoverOnPush(t *testing.T) {
+	t.Setenv("BACKLOG_EXTRA_BRANCHES", "")
 	const app = "demo@demo.git.backlog.com:/DEMO/app.git"
 	const web = "demo@demo.git.backlog.com:/DEMO/web.git"
 	jobs := make(chan pushJob, 1)

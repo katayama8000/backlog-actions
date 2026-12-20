@@ -133,6 +133,26 @@ The runner invokes `act push` once per regular `.yml` or `.yaml` file in filenam
 
 A failure marks the whole run as failed. Later files still run while time remains. **Do not rely on filename order to gate a deployment.** Use job dependencies within one workflow for steps that require earlier success. A retry runs all files again.
 
+## Filter workflows by branch
+
+In `serve` and `serve-project`, the branch argument is the default trusted branch. To allow more exact names, set `BACKLOG_EXTRA_BRANCHES` to a comma-separated list without spaces. This applies to every repository served by the process. For example, with `WEBHOOK_TOKEN` set:
+
+```sh
+BACKLOG_EXTRA_BRANCHES=develop go run . serve demo@demo.git.backlog.com:/DEMO/app.git main
+```
+
+Each workflow can narrow that list. To test both branches, use:
+
+```yaml
+on:
+  push:
+    branches: [main, develop]
+```
+
+Use `branches: [main]` in a second file to run it only on main. A plain `on: push` matches every accepted branch. Branch lists support exact names, `*`, `**` and ordered exclusions such as `'!release/private/**'` using Go doublestar matching. Use `branches-ignore` instead of `branches` to exclude a list. This is a subset of GitHub Actions syntax. Path filtering is unsupported.
+
+The receiver ignores unauthorized branches before checkout. After checkout, the runner skips nonmatching files and records a skipped run if none match. Manual runs and retries also evaluate the YAML against their selected branch.
+
 ## Run a trusted Backlog Git commit manually
 
 Use an SSH key registered with Backlog and verify the Git host key before connecting. With Docker running and act installed, replace the sample URL and SHA with your own trusted repository and reviewed branch tip.

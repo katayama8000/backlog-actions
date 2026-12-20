@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -14,8 +15,8 @@ import (
 )
 
 type pushJob struct {
-	repo    string
-	commits []string
+	repo, branch string
+	commits      []string
 }
 
 // Validate configured and discovered URLs before accepting pushes. The webhook selects a name.
@@ -55,7 +56,7 @@ func Serve(addr, branch string, urls []string, reload repoLoader) error {
 	jobs := make(chan pushJob, 8)
 	go func() {
 		for job := range jobs {
-			if err := build(job.repo, branch, job.commits); err != nil {
+			if err := build(job.repo, job.branch, job.commits); err != nil {
 				log.Printf("Build failed or skipped: %v", err)
 			}
 		}
@@ -67,6 +68,7 @@ func Serve(addr, branch string, urls []string, reload repoLoader) error {
 
 func remoteHandler(project string, repos map[string]string, branch, token string, jobs chan<- pushJob, reload repoLoader) http.Handler {
 	// Publish immutable snapshots. Only a cache miss waits for the API.
+	branches := append([]string{branch}, strings.Split(os.Getenv("BACKLOG_EXTRA_BRANCHES"), ",")...)
 	var current atomic.Pointer[map[string]string]
 	current.Store(&repos)
 	var refresh sync.Mutex
@@ -102,7 +104,7 @@ func remoteHandler(project string, repos map[string]string, branch, token string
 		if push == nil {
 			return
 		}
-		if push.project != project || push.branch != branch || len(push.commits) == 0 {
+		if push.project != project || !slices.Contains(branches, push.branch) || len(push.commits) == 0 {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
@@ -117,7 +119,7 @@ func remoteHandler(project string, repos map[string]string, branch, token string
 			return
 		}
 		select {
-		case jobs <- pushJob{repo: repo, commits: push.commits}:
+		case jobs <- pushJob{repo: repo, branch: push.branch, commits: push.commits}:
 			log.Printf("Queued %s/%s branch=%q commits=%q", project, push.repository, branch, push.commits)
 			w.WriteHeader(http.StatusAccepted)
 		default:

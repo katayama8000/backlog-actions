@@ -2,6 +2,7 @@ package ci
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -44,12 +45,23 @@ func workflowFiles(dir string) ([]string, error) {
 	return files, nil
 }
 
-func runWorkflows(ctx context.Context, dir string, output io.Writer) error {
+func runWorkflows(ctx context.Context, dir, branch, sha string, output io.Writer) error {
 	files, err := workflowFiles(dir)
 	if err != nil {
 		return err
 	}
+	event, err := os.CreateTemp("", "backlog-push-*.json")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(event.Name())
+	err = json.NewEncoder(event).Encode(map[string]string{"ref": "refs/heads/" + branch, "after": sha})
+	closeErr := event.Close()
+	if err != nil || closeErr != nil {
+		return errors.Join(err, closeErr)
+	}
 	var failures []error
+	ran := false
 	for _, file := range files {
 		if err := ctx.Err(); err != nil {
 			return errors.Join(append(failures, err)...)
@@ -57,15 +69,28 @@ func runWorkflows(ctx context.Context, dir string, output io.Writer) error {
 		if len(files) > 1 {
 			fmt.Fprintf(output, "\nWorkflow file: %q\n", filepath.Base(file))
 		}
-		if err := runFile(ctx, dir, file, output); err != nil {
+		match, err := matchesPush(filepath.Join(dir, file), branch)
+		if err != nil {
+			failures = append(failures, fmt.Errorf("%s: %w", file, err))
+			continue
+		}
+		if !match {
+			fmt.Fprintf(output, "Skipping %q for branch %q\n", file, branch)
+			continue
+		}
+		ran = true
+		if err := runFile(ctx, dir, file, event.Name(), output); err != nil {
 			failures = append(failures, fmt.Errorf("%s: %w", file, err))
 		}
+	}
+	if !ran && len(failures) == 0 {
+		return errNoMatch
 	}
 	return errors.Join(failures...)
 }
 
-func runFile(ctx context.Context, dir, workflow string, output io.Writer) error {
-	cmd := exec.CommandContext(ctx, "act", "push", "-W", workflow,
+func runFile(ctx context.Context, dir, workflow, event string, output io.Writer) error {
+	cmd := exec.CommandContext(ctx, "act", "push", "-W", workflow, "--eventpath", event,
 		"-P", "ubuntu-latest=node:26.15.1-trixie-slim",
 		"--container-daemon-socket=-", "--pull=false", "--rm")
 	cmd.Dir = dir

@@ -17,6 +17,8 @@ The first milestone is to run a simple workflow on a push to a trusted Backlog G
 - [ ] **4b. Isolate the runner** before accepting external triggers.
 - [x] **4c. Run multiple workflow files.** Execute top-level YAML files in order and combine the results in one run.
 
+- [x] **4d. Filter workflows by branch.** Apply push branch filters within the trusted branch list.
+
 ## After the first successful run
 
 - [ ] **5. Report results to Backlog.** Find the open pull request for the pushed branch and post a comment with the commit SHA and build result. Skip commenting if no pull request matches.

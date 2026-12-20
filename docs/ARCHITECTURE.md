@@ -80,7 +80,7 @@ flowchart TD
     I -->|No| J["Skip before creating a run"]
     I -->|Yes| K["Record running and check out code"]
     K -->|Checkout error| L["Failed"]
-    K -->|Checkout OK| M{"Any .yml or .yaml files?"}
+    K -->|Checkout OK| M{"Any workflows match this push?"}
     M -->|No| N["Skipped"]
     M -->|Yes| O["Run files in filename order"]
     O -->|All exit codes zero| P["Passed"]
@@ -88,7 +88,7 @@ flowchart TD
 ```
 
 - **No row** — Check the receiver and worker logs. A newer push may have moved the branch, or SSH verification may have failed. Malformed requests can also return HTTP 400.
-- **Skipped** — The commit was verified, but no workflow files were found.
+- **Skipped** — The commit was verified, but no workflow files were found or none matched the branch.
 - **Failed** — Open the run to inspect the checkout error or workflow output. SQLite retains the first 1 MiB of each log.
 
 The queue holds eight waiting jobs and runs one at a time. Restarting the process drops waiting jobs. Repeated notifications can trigger repeated builds.
