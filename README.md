@@ -172,7 +172,7 @@ export WEBHOOK_TOKEN="$(openssl rand -hex 32)"
 go run . serve demo@demo.git.backlog.com:/DEMO/app.git main
 ```
 
-This mode requires SSH access, Docker, and act. It runs workflows automatically without the local demo's `RUN_ACT` switch. Use a Backlog **project webhook** for Git pushes only. The target path is `/webhook/<token>`, with the generated token in place of the placeholder. Keep the URL secret and out of access logs. For external delivery, use HTTPS and an isolated runner. Do not expose a developer workstation to untrusted workflows.
+This mode requires SSH access, Docker, and act. It runs workflows automatically without the local demo's `RUN_ACT` switch. Use a Backlog **project webhook** for Git pushes and optionally the PR events below. The target path is `/webhook/<token>`, with the generated token in place of the placeholder. Keep the URL secret and out of access logs. For external delivery, use HTTPS and an isolated runner. Do not expose a developer workstation to untrusted workflows.
 
 To share one project webhook across repositories, append their trusted SSH URLs after the branch. For example, with the same token, start one server for both `app` and `web`:
 
@@ -205,6 +205,31 @@ BACKLOG_API_KEY="$(cat ~/.config/backlog-actions/api-key)" go run . serve-projec
 Each command makes a fresh [Backlog repository list request](https://developer.nulab.com/docs/backlog/api/2/get-list-of-git-repositories/). The receiver validates the project and SSH host. A matching push for an unknown repository triggers a fresh lookup. If the project now includes that repository, the same push enters the queue. Known names use the cached list. A missing name returns HTTP 204. An API failure returns HTTP 503 and preserves the previous list.
 
 New repositories are automatically eligible for CI. Removed names can remain cached until the next successful refresh or restart. Restart to drop stale entries immediately. The receiver retains the API key in memory for refreshes. Empty or invalid responses stop startup. The API key is removed from the environment before invoking Git or act. SSH access is still required for checkout. Configure the project webhook separately.
+
+## Pull request workflows
+
+For a trusted same-repository PR from `develop` into `main`, enable pull request creation and update events on the project webhook. Both branches must be explicitly trusted. Keep the webhook token configured. Both receiver modes need `BACKLOG_API_KEY` for PRs. Without it, the fixed receiver ignores PR events.
+
+```sh
+BACKLOG_EXTRA_BRANCHES=develop BACKLOG_API_KEY="$(cat ~/.config/backlog-actions/api-key)" go run . serve-project demo.backlog.com DEMO main
+```
+
+```yaml
+name: PR checks
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "$GITHUB_HEAD_REF -> $GITHUB_BASE_REF"
+```
+
+Backlog creation (18) maps to `opened` and update (19) to `edited`. Include `edited` explicitly to run on edits. A plain `on: pull_request` runs on creation. Branch filters apply to the destination. Additional Git pushes remain push events. There is no automatic `synchronize`, merge simulation, comment posting or status reporting.
+
+The worker checks the [open PR and its branches](https://developer.nulab.com/docs/backlog/api/2/get-pull-request/) and tests the source branch tip at processing time, including that commit's workflow files. [act](https://nektosact.com/usage/) receives a minimal event with the action, number, head ref and SHA, and base ref. Retries reuse the saved event and commit without checking the current PR state.
 
 ## View run history
 

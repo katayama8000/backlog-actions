@@ -19,9 +19,11 @@ type webhookEvent struct {
 		Key string `json:"projectKey"`
 	} `json:"project"`
 	Content struct {
-		ChangeType string `json:"change_type"`
-		Ref        string `json:"ref"`
-		Repository struct {
+		Number       int
+		Base, Branch string
+		ChangeType   string `json:"change_type"`
+		Ref          string `json:"ref"`
+		Repository   struct {
 			Name string `json:"name"`
 		} `json:"repository"`
 		Revisions []struct {
@@ -30,12 +32,13 @@ type webhookEvent struct {
 	} `json:"content"`
 }
 
-type pushInfo struct {
+type eventInfo struct {
+	pr                          *pullRequest
 	project, repository, branch string
 	commits                     []string
 }
 
-func readPush(w http.ResponseWriter, r *http.Request) *pushInfo {
+func readEvent(w http.ResponseWriter, r *http.Request, allowPR bool) *eventInfo {
 	var event webhookEvent
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&event); err != nil || event.Type == 0 {
 		http.Error(w, "invalid event", http.StatusBadRequest)
@@ -43,6 +46,17 @@ func readPush(w http.ResponseWriter, r *http.Request) *pushInfo {
 	}
 
 	push := event.Content
+	if allowPR && (event.Type == 18 || event.Type == 19) {
+		if push.Number <= 0 || push.Branch == "" || push.Base == "" || event.Project.Key == "" || push.Repository.Name == "" {
+			http.Error(w, "invalid PR", 400)
+			return nil
+		}
+		action := "opened"
+		if event.Type == 19 {
+			action = "edited"
+		}
+		return &eventInfo{project: event.Project.Key, repository: push.Repository.Name, branch: push.Branch, pr: &pullRequest{Number: push.Number, Base: push.Base, Action: action}}
+	}
 	branch, isBranch := strings.CutPrefix(push.Ref, "refs/heads/")
 	if event.Type != gitPush || push.ChangeType == "delete" || !isBranch || branch == "" {
 		w.WriteHeader(http.StatusNoContent)
@@ -62,11 +76,11 @@ func readPush(w http.ResponseWriter, r *http.Request) *pushInfo {
 		}
 	}
 
-	return &pushInfo{event.Project.Key, push.Repository.Name, branch, commits}
+	return &eventInfo{nil, event.Project.Key, push.Repository.Name, branch, commits}
 }
 
 func HandleWebhook(w http.ResponseWriter, r *http.Request) {
-	info := readPush(w, r)
+	info := readEvent(w, r, false)
 	if info == nil {
 		return
 	}
@@ -85,7 +99,7 @@ func HandleWebhook(w http.ResponseWriter, r *http.Request) {
 			if os.Getenv("RUN_ACT") == "1" {
 				runCtx, stop := context.WithTimeout(r.Context(), 5*time.Minute)
 				defer stop()
-				if err := recordedBuild(runCtx, repo, info.project+"/"+info.repository, branch, sha, log.Writer()); err != nil {
+				if err := recordedBuild(runCtx, repo, info.project+"/"+info.repository, branch, sha, log.Writer(), nil); err != nil {
 					log.Printf("Workflow failed: %v", err)
 					http.Error(w, "workflow failed", http.StatusInternalServerError)
 					return

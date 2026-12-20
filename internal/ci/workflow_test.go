@@ -58,7 +58,7 @@ func TestPushBranches(t *testing.T) {
 		if err := os.WriteFile(file, []byte("on: "+tc.on), 0600); err != nil {
 			t.Fatal(err)
 		}
-		got, err := matchesPush(file, tc.branch)
+		got, err := matchesEvent(file, tc.branch, nil)
 		if err != nil || got != tc.want {
 			t.Errorf("%s %s got %v %v", tc.on, tc.branch, got, err)
 		}
@@ -74,7 +74,7 @@ func TestSkippedBranch(t *testing.T) {
 	if err := os.WriteFile(file, []byte("on:\n  push:\n    branches: [main]\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := runWorkflows(t.Context(), dir, "develop", "abc", io.Discard); !errors.Is(err, errNoMatch) {
+	if err := runWorkflows(t.Context(), dir, "develop", "abc", io.Discard, nil); !errors.Is(err, errNoMatch) {
 		t.Fatal(err)
 	}
 }

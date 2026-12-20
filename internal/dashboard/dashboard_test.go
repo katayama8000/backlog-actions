@@ -110,7 +110,7 @@ func TestRetry(t *testing.T) {
 	t.Setenv("GIT_CONFIG_COUNT", "1")
 	t.Setenv("GIT_CONFIG_KEY_0", "url."+dir+".insteadOf")
 	t.Setenv("GIT_CONFIG_VALUE_0", url)
-	record, err := history.Start(db, "DEMO/app", "main", sha, url)
+	record, err := history.Start(db, "DEMO/app", "main", sha, url, &history.PullRequest{Number: 42, Base: "release", Action: "opened"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,6 +137,9 @@ func TestRetry(t *testing.T) {
 	if !strings.Contains(request("GET", origin, 200).Body.String(), "Re-run all jobs") {
 		t.Fatal("missing button")
 	}
+	if !strings.Contains(request("GET", origin, 200).Body.String(), "PR #42") {
+		t.Fatal("missing PR number")
+	}
 	request("POST", "https://example.org", 403)
 	if _, err := db.Exec("INSERT INTO runs(space,project,repository,branch,sha,status) SELECT space,project,repository,branch,sha,'running' FROM runs WHERE id=1"); err != nil {
 		t.Fatal(err)
@@ -147,6 +150,10 @@ func TestRetry(t *testing.T) {
 	}
 	if request("POST", origin, 303).Header().Get("Location") != "/runs/3" {
 		t.Fatal("missing redirect")
+	}
+	var pr history.PullRequest
+	if err := db.QueryRow("SELECT number,base,action FROM pull_requests WHERE run_id=3").Scan(&pr.Number, &pr.Base, &pr.Action); err != nil || pr != *record.PR {
+		t.Fatal("missing retry PR context")
 	}
 	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
 		var status, output string

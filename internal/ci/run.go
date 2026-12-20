@@ -24,13 +24,23 @@ func Run(args []string) error {
 	if !regexp.MustCompile(`^[0-9a-f]{40}$`).MatchString(sha) {
 		return errors.New("expected a full 40-character commit SHA")
 	}
-	return build(repo, branch, []string{sha})
+	return build(buildJob{repo: repo, branch: branch, commits: []string{sha}}, "")
 }
 
-func build(repo, branch string, commits []string) error {
+func build(job buildJob, key string) error {
+	repo, branch := job.repo, job.branch
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
-	sha, err := verifiedTip(ctx, repo, "refs/heads/"+branch, commits)
+	var sha string
+	var err error
+	if job.pr != nil {
+		if err := verifyPR(ctx, repo, key, branch, job.pr); err != nil {
+			return err
+		}
+		sha, err = branchTip(ctx, repo, "refs/heads/"+branch)
+	} else {
+		sha, err = verifiedTip(ctx, repo, "refs/heads/"+branch, job.commits)
+	}
 	if err != nil {
 		return fmt.Errorf("verify branch tip: %w", err)
 	}
@@ -38,7 +48,7 @@ func build(repo, branch string, commits []string) error {
 	if err != nil {
 		return err
 	}
-	return recordedBuild(ctx, repo, project+"/"+name, branch, sha, os.Stdout)
+	return recordedBuild(ctx, repo, project+"/"+name, branch, sha, os.Stdout, job.pr)
 }
 
 func repositoryNames(repo string) (string, string, error) {
@@ -49,7 +59,7 @@ func repositoryNames(repo string) (string, string, error) {
 	return project, name, nil
 }
 
-func recordedBuild(ctx context.Context, repo, label, branch, sha string, output io.Writer) (err error) {
+func recordedBuild(ctx context.Context, repo, label, branch, sha string, output io.Writer, pr *pullRequest) (err error) {
 	db, err := history.Open()
 	if err != nil {
 		return err
@@ -59,7 +69,7 @@ func recordedBuild(ctx context.Context, repo, label, branch, sha string, output 
 	if _, _, e := repositoryNames(repo); e == nil {
 		source = repo
 	}
-	record, err := history.Start(db, label, branch, sha, source)
+	record, err := history.Start(db, label, branch, sha, source, pr)
 	if err != nil {
 		return err
 	}
@@ -89,5 +99,5 @@ func executeBuild(ctx context.Context, repo, branch, sha string, output io.Write
 		return fmt.Errorf("checkout: %w", err)
 	}
 	fmt.Fprintf(out, "Checked out %s\n", sha)
-	return runWorkflows(ctx, dir, branch, sha, out)
+	return runWorkflows(ctx, dir, branch, sha, out, record.PR)
 }

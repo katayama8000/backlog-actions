@@ -33,7 +33,21 @@ func Open() (*sql.DB, error) {
 	return db, nil
 }
 
+type PullRequest struct {
+	Number       int
+	Base, Action string
+}
+
+func (p *PullRequest) Save(tx *sql.Tx, id int64) error {
+	if p == nil {
+		return nil
+	}
+	_, err := tx.Exec("INSERT INTO pull_requests(run_id,number,base,action) VALUES(?,?,?,?)", id, p.Number, p.Base, p.Action)
+	return err
+}
+
 type RunLog struct {
+	PR   *PullRequest
 	db   *sql.DB
 	id   int64
 	buf  bytes.Buffer
@@ -60,7 +74,7 @@ func (r *RunLog) Write(p []byte) (int, error) {
 
 func NewLog(db *sql.DB, id int64) *RunLog { return &RunLog{db: db, id: id} }
 
-func Start(db *sql.DB, label, branch, sha, source string) (*RunLog, error) {
+func Start(db *sql.DB, label, branch, sha, source string, pr *PullRequest) (*RunLog, error) {
 	tx, err := db.Begin()
 	if err != nil {
 		return nil, err
@@ -81,7 +95,12 @@ func Start(db *sql.DB, label, branch, sha, source string) (*RunLog, error) {
 			return nil, err
 		}
 	}
-	return NewLog(db, id), tx.Commit()
+	if err := pr.Save(tx, id); err != nil {
+		return nil, err
+	}
+	record := NewLog(db, id)
+	record.PR = pr
+	return record, tx.Commit()
 }
 
 func (r *RunLog) Finish(status string) error {

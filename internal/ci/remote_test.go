@@ -17,8 +17,8 @@ func TestRemoteWebhook(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	jobs := make(chan pushJob, 1)
-	handler := remoteHandler(project, repos, "main", "secret", jobs, nil)
+	jobs := make(chan buildJob, 1)
+	handler := remoteHandler(project, repos, "main", "secret", jobs, nil, false)
 	for _, tc := range []struct {
 		name, token, payload string
 		status               int
@@ -70,7 +70,7 @@ func TestDiscoverOnPush(t *testing.T) {
 	t.Setenv("BACKLOG_EXTRA_BRANCHES", "")
 	const app = "demo@demo.git.backlog.com:/DEMO/app.git"
 	const web = "demo@demo.git.backlog.com:/DEMO/web.git"
-	jobs := make(chan pushJob, 1)
+	jobs := make(chan buildJob, 1)
 	calls := 0
 	load := func() ([]string, error) {
 		calls++
@@ -79,7 +79,7 @@ func TestDiscoverOnPush(t *testing.T) {
 		}
 		return []string{app, web}, nil
 	}
-	h := remoteHandler("DEMO", map[string]string{"app": app}, "main", "secret", jobs, load)
+	h := remoteHandler("DEMO", map[string]string{"app": app}, "main", "secret", jobs, load, false)
 	push := func(name, branch, token string, want, callsExpected int, repo string) {
 		t.Helper()
 		body := `{"type":12,"project":{"projectKey":"DEMO"},"content":{"repository":{"name":"` + name + `"},"ref":"refs/heads/` + branch + `","revisions":[{"rev":"abc"}]}}`

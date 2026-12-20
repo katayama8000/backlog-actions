@@ -10,9 +10,14 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-var errNoMatch = errors.New("no workflows matched this push, skipping")
+var errNoMatch = errors.New("no workflows matched this event, skipping")
 
-func matchesPush(file, branch string) (bool, error) {
+func matchesEvent(file, branch string, pr *pullRequest) (bool, error) {
+	event := "push"
+	if pr != nil {
+		event = "pull_request"
+		branch = pr.Base
+	}
 	data, err := os.ReadFile(file)
 	if err != nil {
 		return false, err
@@ -26,30 +31,39 @@ func matchesPush(file, branch string) (bool, error) {
 	on := workflow.On
 	switch on.Kind {
 	case yaml.ScalarNode:
-		return on.Value == "push", nil
+		return on.Value == event && (pr == nil || pr.Action == "opened"), nil
 	case yaml.SequenceNode:
 		var events []string
 		if err := on.Decode(&events); err != nil {
 			return false, err
 		}
-		return slices.Contains(events, "push"), nil
+		return slices.Contains(events, event) && (pr == nil || pr.Action == "opened"), nil
 	case yaml.MappingNode:
 		var events map[string]yaml.Node
 		if err := on.Decode(&events); err != nil {
 			return false, err
 		}
-		push, ok := events["push"]
+		trigger, ok := events[event]
 		if !ok {
 			return false, nil
 		}
 		var filters struct {
+			Types      []string
 			Branches   []string
 			Ignore     []string `yaml:"branches-ignore"`
 			Tags       []string
 			IgnoreTags []string `yaml:"tags-ignore"`
 		}
-		if err := push.Decode(&filters); err != nil {
+		if err := trigger.Decode(&filters); err != nil {
 			return false, err
+		}
+		if pr != nil {
+			if filters.Types == nil {
+				filters.Types = []string{"opened", "synchronize", "reopened"}
+			}
+			if !slices.Contains(filters.Types, pr.Action) {
+				return false, nil
+			}
 		}
 		if filters.Branches != nil && filters.Ignore != nil {
 			return false, errors.New("cannot combine branches and branches-ignore")

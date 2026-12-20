@@ -15,6 +15,13 @@ The dashboard shows `demo/DEMO/app` when all three fields are known and omits mi
 ```mermaid
 erDiagram
     runs ||--o| sources : "has an optional source"
+    runs ||--o| pull_requests : "records PR context"
+    pull_requests {
+        INTEGER run_id PK
+        INTEGER number
+        TEXT base
+        TEXT action
+    }
     runs {
         INTEGER id PK
         TEXT space
@@ -54,6 +61,8 @@ The application pairs `sources.run_id` with `runs.id`. The primary key limits ea
 
 The [dashboard](../internal/dashboard/logs.go) groups the stored log into jobs and steps when you open a run. Both views use the same log.
 
+For PR runs, `pull_requests.run_id` links the attempt to its repository-local PR number, target branch (`base`) and event action. The source branch and commit remain in `runs`. Retries copy this context into a new row.
+
 ## What happens on retry?
 
 [Retry](../internal/ci/retry.go) requires a failed run with a saved source. It rejects a retry if the same space, project, repository, branch and SHA already have a running attempt.
@@ -79,5 +88,12 @@ CREATE TABLE IF NOT EXISTS runs (
 CREATE TABLE IF NOT EXISTS sources (
     run_id INTEGER PRIMARY KEY,
     url    TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS pull_requests (
+    run_id INTEGER PRIMARY KEY,
+    number INTEGER NOT NULL,
+    base   TEXT NOT NULL,
+    action TEXT NOT NULL
 );
 ```

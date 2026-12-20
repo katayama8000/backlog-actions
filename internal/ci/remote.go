@@ -14,7 +14,8 @@ import (
 	"time"
 )
 
-type pushJob struct {
+type buildJob struct {
+	pr           *pullRequest
 	repo, branch string
 	commits      []string
 }
@@ -43,7 +44,7 @@ func projectRepos(urls []string) (string, map[string]string, error) {
 
 type repoLoader func() ([]string, error)
 
-func Serve(addr, branch string, urls []string, reload repoLoader) error {
+func Serve(addr, branch string, urls []string, reload repoLoader, key string) error {
 	project, repos, err := projectRepos(urls)
 	if err != nil {
 		return err
@@ -53,20 +54,20 @@ func Serve(addr, branch string, urls []string, reload repoLoader) error {
 		return errors.New("set WEBHOOK_TOKEN to 32 random bytes encoded as lowercase hex")
 	}
 	os.Unsetenv("WEBHOOK_TOKEN")
-	jobs := make(chan pushJob, 8)
+	jobs := make(chan buildJob, 8)
 	go func() {
 		for job := range jobs {
-			if err := build(job.repo, job.branch, job.commits); err != nil {
+			if err := build(job, key); err != nil {
 				log.Printf("Build failed or skipped: %v", err)
 			}
 		}
 	}()
-	server := http.Server{Addr: addr, Handler: remoteHandler(project, repos, branch, token, jobs, reload), ReadTimeout: 10 * time.Second}
+	server := http.Server{Addr: addr, Handler: remoteHandler(project, repos, branch, token, jobs, reload, key != ""), ReadTimeout: 10 * time.Second}
 	log.Printf("Listening on %s for %s (%d repositories) %s", server.Addr, project, len(repos), branch)
 	return server.ListenAndServe()
 }
 
-func remoteHandler(project string, repos map[string]string, branch, token string, jobs chan<- pushJob, reload repoLoader) http.Handler {
+func remoteHandler(project string, repos map[string]string, branch, token string, jobs chan<- buildJob, reload repoLoader, allowPR bool) http.Handler {
 	// Publish immutable snapshots. Only a cache miss waits for the API.
 	branches := append([]string{branch}, strings.Split(os.Getenv("BACKLOG_EXTRA_BRANCHES"), ",")...)
 	var current atomic.Pointer[map[string]string]
@@ -100,11 +101,11 @@ func remoteHandler(project string, repos map[string]string, branch, token string
 			http.NotFound(w, r)
 			return
 		}
-		push := readPush(w, r)
+		push := readEvent(w, r, allowPR)
 		if push == nil {
 			return
 		}
-		if push.project != project || !slices.Contains(branches, push.branch) || len(push.commits) == 0 {
+		if push.project != project || !slices.Contains(branches, push.branch) || (push.pr == nil && len(push.commits) == 0) || (push.pr != nil && !slices.Contains(branches, push.pr.Base)) {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
@@ -119,8 +120,8 @@ func remoteHandler(project string, repos map[string]string, branch, token string
 			return
 		}
 		select {
-		case jobs <- pushJob{repo: repo, branch: push.branch, commits: push.commits}:
-			log.Printf("Queued %s/%s branch=%q commits=%q", project, push.repository, branch, push.commits)
+		case jobs <- buildJob{pr: push.pr, repo: repo, branch: push.branch, commits: push.commits}:
+			log.Printf("Queued %s/%s branch=%q commits=%q", project, push.repository, push.branch, push.commits)
 			w.WriteHeader(http.StatusAccepted)
 		default:
 			http.Error(w, "queue full", http.StatusServiceUnavailable)

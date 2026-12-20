@@ -28,7 +28,7 @@
 {{range .Runs}}
 {{if $.Detail}}<div class="row">{{else}}<a class="row" href="/runs/{{.ID}}">{{end}}
 <span class="badge {{.Status}}">{{.Status}}</span>
-<div><h2>{{.Repo}}</h2><div class="line"><small>#{{.ID}}</small><code class="branch">{{.Branch}}</code><code title="{{.SHA}}">{{if $.Detail}}{{.SHA}}{{else}}{{printf "%.7s" .SHA}}{{end}}</code></div></div>
+<div><h2>{{.Repo}}</h2><div class="line"><small>#{{.ID}}</small>{{if .PR}}<strong>PR #{{.PR}}</strong>{{end}}<code class="branch">{{.Branch}}</code><code title="{{.SHA}}">{{if $.Detail}}{{.SHA}}{{else}}{{printf "%.7s" .SHA}}{{end}}</code></div></div>
 <div class="meta">{{.Duration}}<br><small>{{.Started}}</small></div>
 {{if $.Detail}}
 {{if .CanRetry}}<form method="post" action="/runs/{{.ID}}/retry"><button class="refresh" type="submit">↻ Re-run all jobs</button></form>{{end}}

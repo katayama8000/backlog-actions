@@ -28,6 +28,7 @@ var dashboard = template.Must(template.New("runs").Parse(page))
 var ansi = regexp.MustCompile("\x1b" + `\[[0-9;]*m`)
 
 type runRow struct {
+	PR                                                   int
 	CanRetry                                             bool
 	Jobs                                                 []*jobLog
 	ID                                                   int64
@@ -82,7 +83,7 @@ func handler(db *sql.DB, retries bool) http.Handler {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'")
 		id := r.PathValue("id")
-		const columns = "SELECT id,concat_ws('/',nullif(space,''),nullif(project,''),repository),branch,sha,status,started,finished,"
+		const columns = "SELECT id,coalesce((SELECT number FROM pull_requests WHERE run_id=runs.id),0),concat_ws('/',nullif(space,''),nullif(project,''),repository),branch,sha,status,started,finished,"
 		var query string
 		var filters []runFilter
 		var args []any
@@ -115,7 +116,7 @@ func handler(db *sql.DB, retries bool) http.Handler {
 			var row runRow
 			var start int64
 			var end sql.NullInt64
-			if err := rows.Scan(&row.ID, &row.Repo, &row.Branch, &row.SHA, &row.Status, &start, &end, &row.Output, &row.CanRetry); err != nil {
+			if err := rows.Scan(&row.ID, &row.PR, &row.Repo, &row.Branch, &row.SHA, &row.Status, &start, &end, &row.Output, &row.CanRetry); err != nil {
 				http.Error(w, "Cannot read run", 500)
 				return
 			}

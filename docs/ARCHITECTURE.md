@@ -36,6 +36,8 @@ flowchart TB
 
 One project webhook can cover several trusted repositories. The receiver maps the repository name to an SSH URL configured at startup. In `serve-project` mode the runner loads the list from the Backlog API at startup and refreshes it when an authenticated push matches the project and branch but names an unknown repository. Only a validated API result can add an SSH URL. The fixed list in `serve` never changes. All repositories share a branch filter and a single worker.
 
+For [PR workflows](../README.md#pull-request-workflows), the same queue accepts creation and update notifications for trusted source and target branches. The worker verifies the open PR via API, resolves the source tip over Git and runs `act pull_request`. The sequence below covers Git pushes.
+
 Suppose you push two commits, `a1b2c3d` and `e4f5a6b`, to `main`. Git reports that `main` now points to `e4f5a6b`. The worker builds that commit once, regardless of the order in the notification.
 
 ```mermaid

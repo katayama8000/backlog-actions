@@ -106,7 +106,7 @@ jobs:
 		if err := os.WriteFile(filepath.Join(dir, workflowDir, "second.yaml"), []byte(yamlForBranch), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if err := runWorkflows(t.Context(), dir, "feature/demo", second, &logs); err == nil || !strings.Contains(logs.String(), "act exit code: 1") || !strings.Contains(logs.String(), "| Hello Backlog Actions!") || !strings.Contains(logs.String(), "act exit code: 0") {
+		if err := runWorkflows(t.Context(), dir, "feature/demo", second, &logs, nil); err == nil || !strings.Contains(logs.String(), "act exit code: 1") || !strings.Contains(logs.String(), "| Hello Backlog Actions!") || !strings.Contains(logs.String(), "act exit code: 0") {
 			t.Fatal(logs.String())
 		}
 	}

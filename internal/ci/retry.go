@@ -41,13 +41,24 @@ func Retry(db *sql.DB, id int64) (int64, error) {
 	if _, err = tx.Exec("INSERT INTO sources(run_id,url) VALUES(?,?)", next, repo); err != nil {
 		return 0, err
 	}
+	record := history.NewLog(db, next)
+	var pr pullRequest
+	err = tx.QueryRow("SELECT number,base,action FROM pull_requests WHERE run_id=?", id).Scan(&pr.Number, &pr.Base, &pr.Action)
+	if err == nil {
+		if err := pr.Save(tx, next); err != nil {
+			return 0, err
+		}
+		record.PR = &pr
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return 0, err
+	}
 	if err = tx.Commit(); err != nil {
 		return 0, err
 	}
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 		defer cancel()
-		if err := executeBuild(ctx, repo, branch, sha, io.Discard, history.NewLog(db, next), checkoutRetry); err != nil {
+		if err := executeBuild(ctx, repo, branch, sha, io.Discard, record, checkoutRetry); err != nil {
 			log.Printf("Retry #%d: %v", next, err)
 		}
 	}()

@@ -45,7 +45,7 @@ func workflowFiles(dir string) ([]string, error) {
 	return files, nil
 }
 
-func runWorkflows(ctx context.Context, dir, branch, sha string, output io.Writer) error {
+func runWorkflows(ctx context.Context, dir, branch, sha string, output io.Writer, pr *pullRequest) error {
 	files, err := workflowFiles(dir)
 	if err != nil {
 		return err
@@ -55,7 +55,14 @@ func runWorkflows(ctx context.Context, dir, branch, sha string, output io.Writer
 		return err
 	}
 	defer os.Remove(event.Name())
-	err = json.NewEncoder(event).Encode(map[string]string{"ref": "refs/heads/" + branch, "after": sha})
+	kind := "push"
+	payload := map[string]any{"ref": "refs/heads/" + branch, "after": sha}
+	if pr != nil {
+		kind = "pull_request"
+		fmt.Fprintf(output, "PR #%d (%s): %s -> %s\n", pr.Number, pr.Action, branch, pr.Base)
+		payload = map[string]any{"number": pr.Number, "action": pr.Action, "pull_request": map[string]any{"number": pr.Number, "head": map[string]string{"ref": branch, "sha": sha}, "base": map[string]string{"ref": pr.Base}}}
+	}
+	err = json.NewEncoder(event).Encode(payload)
 	closeErr := event.Close()
 	if err != nil || closeErr != nil {
 		return errors.Join(err, closeErr)
@@ -69,7 +76,7 @@ func runWorkflows(ctx context.Context, dir, branch, sha string, output io.Writer
 		if len(files) > 1 {
 			fmt.Fprintf(output, "\nWorkflow file: %q\n", filepath.Base(file))
 		}
-		match, err := matchesPush(filepath.Join(dir, file), branch)
+		match, err := matchesEvent(filepath.Join(dir, file), branch, pr)
 		if err != nil {
 			failures = append(failures, fmt.Errorf("%s: %w", file, err))
 			continue
@@ -79,7 +86,7 @@ func runWorkflows(ctx context.Context, dir, branch, sha string, output io.Writer
 			continue
 		}
 		ran = true
-		if err := runFile(ctx, dir, file, event.Name(), output); err != nil {
+		if err := runFile(ctx, dir, file, kind, event.Name(), output); err != nil {
 			failures = append(failures, fmt.Errorf("%s: %w", file, err))
 		}
 	}
@@ -89,8 +96,8 @@ func runWorkflows(ctx context.Context, dir, branch, sha string, output io.Writer
 	return errors.Join(failures...)
 }
 
-func runFile(ctx context.Context, dir, workflow, event string, output io.Writer) error {
-	cmd := exec.CommandContext(ctx, "act", "push", "-W", workflow, "--eventpath", event,
+func runFile(ctx context.Context, dir, workflow, kind, event string, output io.Writer) error {
+	cmd := exec.CommandContext(ctx, "act", kind, "-W", workflow, "--eventpath", event,
 		"-P", "ubuntu-latest=node:26.15.1-trixie-slim",
 		"--container-daemon-socket=-", "--pull=false", "--rm")
 	cmd.Dir = dir

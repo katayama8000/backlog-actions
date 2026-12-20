@@ -37,7 +37,7 @@ func initSchema(db *sql.DB) error {
 	_, err = tx.Exec(`CREATE TABLE IF NOT EXISTS runs (
  id INTEGER PRIMARY KEY, space TEXT NOT NULL DEFAULT '', project TEXT NOT NULL DEFAULT '', repository TEXT,
  branch TEXT, sha TEXT, started INTEGER, finished INTEGER, status TEXT, output TEXT DEFAULT ''
- ); CREATE TABLE IF NOT EXISTS sources (run_id INTEGER PRIMARY KEY, url TEXT NOT NULL)`)
+ ); CREATE TABLE IF NOT EXISTS sources (run_id INTEGER PRIMARY KEY, url TEXT NOT NULL); CREATE TABLE IF NOT EXISTS pull_requests(run_id INTEGER PRIMARY KEY, number INTEGER NOT NULL, base TEXT NOT NULL, action TEXT NOT NULL)`)
 	if err != nil {
 		return err
 	}

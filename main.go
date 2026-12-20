@@ -39,7 +39,7 @@ func main() {
 				}
 				return
 			}
-			log.Fatal(ci.Serve(listenAddress("8080"), os.Args[4], repos, load))
+			log.Fatal(ci.Serve(listenAddress("8080"), os.Args[4], repos, load, key))
 		}
 		if os.Args[1] == "dashboard" {
 			log.Fatal(dashboard.Serve(listenAddress("8081")))
@@ -48,7 +48,7 @@ func main() {
 			if len(os.Args) < 4 {
 				log.Fatal("usage: backlog-actions serve <backlog-ssh-url> <branch> [additional-ssh-url ...]")
 			}
-			log.Fatal(ci.Serve(listenAddress("8080"), os.Args[3], append([]string{os.Args[2]}, os.Args[4:]...), nil))
+			log.Fatal(ci.Serve(listenAddress("8080"), os.Args[3], append([]string{os.Args[2]}, os.Args[4:]...), nil, key))
 		}
 		if os.Args[1] != "run" {
 			log.Fatal("expected dashboard, run, serve, discover, serve-project or no arguments")
