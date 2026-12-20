@@ -76,3 +76,13 @@ jobs:
 ```
 
 The server waits for act, streams output to the server log, and records the exit code. The demo maps ubuntu-latest to node:22-bookworm-slim and disables the Docker socket mount. This is not a sandbox for untrusted code. Do not expose this server through a tunnel.
+
+## Run a trusted Backlog Git commit manually
+
+Use an SSH key registered with Backlog and verify the Git host key before connecting. With Docker running and act installed, replace the sample URL and SHA with your own trusted repository and reviewed branch tip.
+
+```sh
+go run . run demo@demo.git.backlog.com:/DEMO/app.git main 0123456789abcdef0123456789abcdef01234567
+```
+
+This command runs once without starting the webhook server. It verifies the branch tip, clones the commit into a temporary directory, runs `.backlog/workflows/ci.yml` if present, and removes the directory. A failed workflow returns a nonzero status. Include `actions/checkout@v4` before steps that need repository files. Only use this command with code you trust.

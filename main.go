@@ -14,6 +14,15 @@ import (
 const gitPush = 12
 
 func main() {
+	if len(os.Args) > 1 {
+		if os.Args[1] != "run" {
+			log.Fatal("expected run or no arguments")
+		}
+		if err := runOnce(os.Args[2:]); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	http.HandleFunc("POST /webhook", handleWebhook)
 	log.Println("Listening on http://127.0.0.1:8080")
 	log.Fatal(http.ListenAndServe("127.0.0.1:8080", nil))
