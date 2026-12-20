@@ -17,10 +17,25 @@ In another terminal, simulate a Git push using the [Backlog event type](https://
 ```sh
 curl -i http://127.0.0.1:8080/webhook \
   -H 'Content-Type: application/json' \
-  -d '{"type":12}'
+  -d '{
+    "type": 12,
+    "project": {"projectKey": "DEMO"},
+    "content": {
+      "repository": {"name": "app"},
+      "change_type": "update",
+      "ref": "refs/heads/feature/demo",
+      "revisions": [{"rev": "abc123"}]
+    }
+  }'
 ```
 
-Expect `204 No Content` in the second terminal and `Git push received` in the server log. Change `12` to `18` to simulate a pull request. The server returns 204 again and skips the log message.
+Expect `204 No Content` in the second terminal and the following server log entry (SHA shortened for illustration).
+
+```text
+Git push received project="DEMO" repository="app" branch="feature/demo" commits=["abc123"]
+```
+
+Change `12` to `18` to simulate a pull request. The server returns 204 again and skips the log message.
 
 Press Ctrl+C in the first terminal to stop the server.
 
