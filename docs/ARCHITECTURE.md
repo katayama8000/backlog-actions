@@ -1,0 +1,114 @@
+# How Backlog Actions works
+
+A developer pushes code to Backlog Git. Backlog Actions fetches the matching commit, runs the tests defined in `.backlog/workflows/ci.yml`, and saves the result for the dashboard.
+
+[What runs where](#what-runs-where) · [Follow a push](#follow-a-push) · [Find a missing run](#find-a-missing-run) · [Read the code](#read-the-code)
+
+## What runs where
+
+The diagram shows automatic builds in `serve` mode. The webhook receiver and the worker share one Go process. The dashboard runs separately and reads the same SQLite file.
+
+```mermaid
+flowchart TB
+    dev["Developer"] -->|git push| git["Backlog Git"]
+    git -->|Project webhook| receiver
+    subgraph host["Runner machine"]
+        subgraph serve["Go process · serve"]
+            receiver["Webhook receiver · 8080"] --> queue["In-memory queue"]
+            queue --> worker["One worker"]
+        end
+        worker -->|Fetch code over SSH| git
+        worker -->|Run ci.yml| act["act"]
+        act -->|Start jobs| docker["Docker containers"]
+        worker -->|Save status and logs| db[("SQLite · runs.db")]
+        db -->|Read runs| dashboard["Dashboard · 8081"]
+    end
+    dashboard -->|HTML| browser["Browser"]
+```
+
+- **Webhook** is the message Backlog sends when a push happens. It contains commit IDs. The worker downloads the code separately.
+- **act** reads the workflow file and asks Docker to run the steps. The worker captures the output and exit code.
+- **SQLite** keeps the run history after the worker stops. The dashboard can show a saved run even when the worker is offline.
+
+> **Which mode am I running?** By default, `docker compose up --build` starts a notification logger and the dashboard. Automatic builds require [serve mode](../README.md#trigger-a-trusted-build-from-a-project-webhook). A [manual run](../README.md#run-a-trusted-backlog-git-commit-manually) starts at commit verification and bypasses the queue.
+
+## Follow a push
+
+Suppose you push two commits, `a1b2c3d` and `e4f5a6b`, to `main`. Git reports that `main` now points to `e4f5a6b`. The worker builds that commit once, regardless of the order in the notification.
+
+```mermaid
+sequenceDiagram
+    actor Dev as Developer
+    participant Git as Backlog Git
+    participant API as Receiver
+    participant CI as Worker
+    participant DB as SQLite
+    participant Job as act + Docker
+    Dev->>Git: Push two commits to main
+    Git->>API: POST push notification
+    API->>API: Check token, project, repository and branch
+    API->>CI: Queue both commit IDs as one job
+    API-->>Git: HTTP 202 Accepted
+    CI->>Git: Ask which commit main points to
+    Git-->>CI: e4f5a6b
+    CI->>DB: Create a running entry
+    CI->>Git: Shallow clone and check out e4f5a6b
+    CI->>Job: Run ci.yml
+    Job-->>CI: Output and exit code
+    CI->>CI: Remove temporary checkout
+    CI->>DB: Save final logs and status
+```
+
+**HTTP 202 means the job is waiting or ready to run.** To see whether the tests passed, open [the local dashboard](http://127.0.0.1:8081/) and select the run. The page refreshes every three seconds while a displayed run is active. Refresh an idle page manually to discover new runs.
+
+## Find a missing run
+
+A run appears in SQLite only after the worker verifies the commit. This is why a webhook can be accepted without a new row appearing on the dashboard.
+
+```mermaid
+flowchart TD
+    A["Push notification"] --> B{"Valid URL token?"}
+    B -->|No| C["404 · Reject request"]
+    B -->|Yes| D{"Matching branch push with commits?"}
+    D -->|No| E["204 · Ignore event"]
+    D -->|Yes| F{"Room in queue?"}
+    F -->|No| G["503 · Queue full"]
+    F -->|Yes| H["202 · Queue one job"]
+    H --> I{"Current branch tip in notification?"}
+    I -->|No| J["Skip before creating a run"]
+    I -->|Yes| K["Record running and check out code"]
+    K -->|Checkout error| L["Failed"]
+    K -->|Checkout OK| M{"ci.yml present?"}
+    M -->|No| N["Skipped"]
+    M -->|Yes| O["Run workflow"]
+    O -->|Exit code 0| P["Passed"]
+    O -->|Error| L
+```
+
+- **No row** — Check the receiver and worker logs. A newer push may have moved the branch, or SSH verification may have failed. Malformed requests can also return HTTP 400.
+- **Skipped** — The commit was verified, but the workflow file was missing.
+- **Failed** — Open the run to inspect the checkout error or workflow output. SQLite retains the first 1 MiB of each log.
+
+The queue holds eight waiting jobs and runs one at a time. Restarting the process drops waiting jobs. Repeated notifications can trigger repeated builds.
+
+## Read the code
+
+Start at [main.go](../main.go), then follow one responsibility at a time.
+
+| Question | Source |
+| --- | --- |
+| What fields does a push contain? | [webhook.go](../internal/ci/webhook.go) |
+| Which notifications get queued? | [remote.go](../internal/ci/remote.go) |
+| Which commit gets checked out? | [git.go](../internal/ci/git.go) |
+| What connects checkout, execution and cleanup? | [run.go](../internal/ci/run.go) |
+| How does Go start act? | [workflow.go](../internal/ci/workflow.go) |
+| Where are logs and statuses saved? | [history.go](../internal/history/history.go) |
+| How does the browser display them? | [dashboard.go](../internal/dashboard/dashboard.go) and [dashboard.html](../internal/dashboard/dashboard.html) |
+
+## Deployment boundaries
+
+Use a trusted branch and a dedicated runner. Anyone who can change the workflow can influence what executes. Keep the webhook URL secret and the dashboard private. In [Compose](../compose.yml), only the optional runner mounts the host Docker socket. That socket grants control of the Docker host.
+
+The native processes share `runs.db` when started in the same directory. Compose uses a separate volume at `/data`. If the dashboard looks empty, check that both processes use the same database.
+
+[Setup instructions](../README.md) · [Roadmap](ROADMAP.md)
