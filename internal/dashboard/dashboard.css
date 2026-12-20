@@ -26,3 +26,4 @@ summary:hover,details[open]>summary{background:#edf9f5}
 summary .badge{display:inline-block;margin-left:8px}
 #raw{font-weight:600}
 main{padding-bottom:48px}
+button.refresh{cursor:pointer;background:#132e32;color:white;font-weight:600}button.refresh:hover{background:#086446}

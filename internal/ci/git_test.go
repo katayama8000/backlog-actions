@@ -108,9 +108,14 @@ jobs:
 		t.Fatalf("temporary files: %v %v", entries, err)
 	}
 	commit("later push")
+
 	git("push", remote, ref)
 	if err := checkout(t.Context(), remote, "feature/demo", second, t.TempDir()); err == nil {
 		t.Fatal("unexpected checkout after branch moved")
+	}
+	retryDir := t.TempDir()
+	if err := checkoutRetry(t.Context(), remote, "feature/demo", second, retryDir); err != nil || git("-C", retryDir, "rev-parse", "HEAD") != second {
+		t.Fatalf("retry failed: %v", err)
 	}
 	got, err := verifiedTip(t.Context(), remote, ref, []string{first, second})
 	if got != "" || !errors.Is(err, errTipNotReported) {

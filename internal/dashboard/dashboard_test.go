@@ -2,9 +2,11 @@ package dashboard
 
 import (
 	"net/http/httptest"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"backlog-actions/internal/history"
 )
@@ -16,7 +18,7 @@ func TestDashboard(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	h := dashboardHandler(db)
+	h := handler(db, false)
 	get := func(path string, want int) string {
 		t.Helper()
 		w := httptest.NewRecorder()
@@ -76,4 +78,85 @@ func TestParallelJobs(t *testing.T) {
 	if first.Status != "" || !strings.Contains(first.Output(), "fake") || strings.Contains(first.Output(), "build") {
 		t.Fatal("incorrect step output")
 	}
+}
+
+func TestRetry(t *testing.T) {
+	t.Setenv("RUNS_DB", filepath.Join(t.TempDir(), "test.db"))
+	db, err := history.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	const url = "demo@demo.git.backlog.com:/DEMO/app.git"
+	const origin = "http://127.0.0.1:8081"
+	// Substitute a local Git repository for SSH. No workflow means a skipped run.
+	dir := t.TempDir()
+	git := func(args ...string) string {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = dir
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	git("init", "-b", "main")
+	git("-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "--allow-empty", "--no-gpg-sign", "-m", "first")
+	sha := git("rev-parse", "HEAD")
+	t.Setenv("GIT_CONFIG_COUNT", "1")
+	t.Setenv("GIT_CONFIG_KEY_0", "url."+dir+".insteadOf")
+	t.Setenv("GIT_CONFIG_VALUE_0", url)
+	record, err := history.Start(db, "DEMO/app", "main", sha, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := handler(db, true)
+	request := func(method, site string, want int) *httptest.ResponseRecorder {
+		t.Helper()
+		path := "/runs/1"
+		if method == "POST" {
+			path += "/retry"
+		}
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest(method, origin+path, nil)
+		r.Header.Set("Origin", site)
+		h.ServeHTTP(w, r)
+		if w.Code != want {
+			t.Fatalf("%s: %d %s", method, w.Code, w.Body.String())
+		}
+		return w
+	}
+	request("POST", origin, 409)
+	if err := record.Finish("failed"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(request("GET", origin, 200).Body.String(), "Re-run all jobs") {
+		t.Fatal("missing button")
+	}
+	request("POST", "https://example.org", 403)
+	if _, err := db.Exec("INSERT INTO runs(repo,branch,sha,status) SELECT repo,branch,sha,'running' FROM runs WHERE id=1"); err != nil {
+		t.Fatal(err)
+	}
+	request("POST", origin, 409)
+	if _, err := db.Exec("UPDATE runs SET status='passed' WHERE id=2"); err != nil {
+		t.Fatal(err)
+	}
+	if request("POST", origin, 303).Header().Get("Location") != "/runs/3" {
+		t.Fatal("missing redirect")
+	}
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		var status, output string
+		if err := db.QueryRow("SELECT status,output FROM runs WHERE id=3").Scan(&status, &output); err != nil {
+			t.Fatal(err)
+		}
+		if status == "running" {
+			continue
+		}
+		if status != "skipped" || !strings.Contains(output, "Checked out "+sha) {
+			t.Fatalf("%s: %s", status, output)
+		}
+		return
+	}
+	t.Fatal("retry timed out")
 }

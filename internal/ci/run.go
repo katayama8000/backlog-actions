@@ -56,10 +56,17 @@ func recordedBuild(ctx context.Context, repo, label, branch, sha string, output 
 		return err
 	}
 	defer db.Close()
-	record, err := history.Start(db, label, branch, sha)
+	source := ""
+	if _, _, e := repositoryNames(repo); e == nil {
+		source = repo
+	}
+	record, err := history.Start(db, label, branch, sha, source)
 	if err != nil {
 		return err
 	}
+	return executeBuild(ctx, repo, branch, sha, output, record, checkout)
+}
+func executeBuild(ctx context.Context, repo, branch, sha string, output io.Writer, record *history.RunLog, clone func(context.Context, string, string, string, string) error) (err error) {
 	out := io.MultiWriter(output, record)
 	defer func() {
 		status := "passed"
@@ -79,7 +86,7 @@ func recordedBuild(ctx context.Context, repo, label, branch, sha string, output 
 		return err
 	}
 	defer os.RemoveAll(dir)
-	if err = checkout(ctx, repo, branch, sha, dir); err != nil {
+	if err = clone(ctx, repo, branch, sha, dir); err != nil {
 		return fmt.Errorf("checkout: %w", err)
 	}
 	fmt.Fprintf(out, "Checked out %s\n", sha)

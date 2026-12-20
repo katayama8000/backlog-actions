@@ -1,12 +1,15 @@
 package dashboard
 
 import (
+	"backlog-actions/internal/ci"
 	"database/sql"
 	_ "embed"
+	"errors"
 	"html/template"
 	"log"
 	"net/http"
 	"regexp"
+	"strconv"
 	"time"
 
 	"backlog-actions/internal/history"
@@ -22,6 +25,7 @@ var dashboard = template.Must(template.New("runs").Parse(page))
 var ansi = regexp.MustCompile("\x1b" + `\[[0-9;]*m`)
 
 type runRow struct {
+	CanRetry                                             bool
 	Jobs                                                 []*jobLog
 	ID                                                   int64
 	Repo, Branch, SHA, Status, Started, Duration, Output string
@@ -34,23 +38,47 @@ func Serve(addr string) error {
 	}
 	defer db.Close()
 	log.Printf("Dashboard: http://%s", addr)
-	return http.ListenAndServe(addr, dashboardHandler(db))
+	return http.ListenAndServe(addr, handler(db, addr == "127.0.0.1:8081"))
 }
 
-func dashboardHandler(db *sql.DB) http.Handler {
+func handler(db *sql.DB, retries bool) http.Handler {
 	mux := http.NewServeMux()
+	if retries {
+		mux.HandleFunc("POST /runs/{id}/retry", func(w http.ResponseWriter, r *http.Request) {
+			if (r.Host != "127.0.0.1:8081" && r.Host != "localhost:8081") || r.Header.Get("Origin") != "http://"+r.Host {
+				http.Error(w, "Local dashboard only", 403)
+				return
+			}
+			id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+			if err != nil || id < 1 {
+				http.NotFound(w, r)
+				return
+			}
+			next, err := ci.Retry(db, id)
+			if errors.Is(err, sql.ErrNoRows) {
+				http.Error(w, "Run unavailable or already running", 409)
+				return
+			}
+			if err != nil {
+				log.Print(err)
+				http.Error(w, "Cannot start retry", 500)
+				return
+			}
+			http.Redirect(w, r, "/runs/"+strconv.FormatInt(next, 10), http.StatusSeeOther)
+		})
+	}
 	mux.HandleFunc("GET /dashboard.css", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/css; charset=utf-8")
 		w.Write(stylesheet)
 	})
 	show := func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; frame-ancestors 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'")
 		id := r.PathValue("id")
-		query := "SELECT id,repo,branch,sha,status,started,finished,'' FROM runs ORDER BY id DESC LIMIT 100"
+		query := "SELECT id,repo,branch,sha,status,started,finished,'',0 FROM runs ORDER BY id DESC LIMIT 100"
 		var args []any
 		if id != "" {
-			query = "SELECT id,repo,branch,sha,status,started,finished,output FROM runs WHERE id=?"
+			query = "SELECT id,repo,branch,sha,status,started,finished,output,EXISTS(SELECT 1 FROM sources WHERE run_id=runs.id) FROM runs WHERE id=?"
 			args = []any{id}
 		}
 		rows, err := db.Query(query, args...)
@@ -67,7 +95,7 @@ func dashboardHandler(db *sql.DB) http.Handler {
 			var row runRow
 			var start int64
 			var end sql.NullInt64
-			if err := rows.Scan(&row.ID, &row.Repo, &row.Branch, &row.SHA, &row.Status, &start, &end, &row.Output); err != nil {
+			if err := rows.Scan(&row.ID, &row.Repo, &row.Branch, &row.SHA, &row.Status, &start, &end, &row.Output, &row.CanRetry); err != nil {
 				http.Error(w, "Cannot read run", 500)
 				return
 			}
@@ -78,6 +106,7 @@ func dashboardHandler(db *sql.DB) http.Handler {
 			row.Duration = (time.Duration(end.Int64-start) * time.Millisecond).Round(100 * time.Millisecond).String()
 			row.Started = time.UnixMilli(start).Local().Format("Jan 02, 2006 · 15:04:05 MST")
 			row.Output = ansi.ReplaceAllString(row.Output, "")
+			row.CanRetry = retries && row.CanRetry && row.Status == "failed"
 			row.Jobs = groupLogs(row.Output)
 			data.Runs = append(data.Runs, row)
 		}
