@@ -11,6 +11,19 @@
 {{if .Detail}}<a href="/" class="back">← All runs</a>{{end}}
 <section><h1>{{if .Detail}}Run #{{(index .Runs 0).ID}}{{else}}Workflow runs{{end}}</h1>
 <a class="refresh" href="">↻ Refresh</a></section>
+{{if .Filters}}
+<form class="filters" method="get" action="/">
+{{range $filter := .Filters}}
+<label>{{.Label}}
+<select name="{{.Key}}">
+<option value="">All</option>
+{{range .Options}}<option value="{{.}}"{{if eq . $filter.Selected}} selected{{end}}>{{if eq . "~"}}Unknown{{else}}{{.}}{{end}}</option>{{end}}
+</select></label>
+{{end}}
+<button type="submit" class="refresh">Filter</button>
+{{if .Filtered}}<a href="/">Clear</a>{{end}}
+</form>
+{{end}}
 <div class="panel">
 {{range .Runs}}
 {{if $.Detail}}<div class="row">{{else}}<a class="row" href="/runs/{{.ID}}">{{end}}
@@ -33,7 +46,7 @@
 {{end}}
 <details id="raw"><summary>Full log in original order</summary><pre>{{.Output}}</pre></details>
 {{else}}<pre>{{if .Output}}{{.Output}}{{else}}Waiting for output…{{end}}</pre>{{end}}{{else}}</a>{{end}}
-{{else}}<div class="empty"><h2>No workflow runs yet</h2><small>Run a workflow or push to a connected branch, then refresh this page.</small></div>{{end}}
+{{else}}<div class="empty">{{if .Filtered}}<h2>No matching runs</h2><a href="/">Clear filters</a>{{else}}<h2>No workflow runs yet</h2><small>Run a workflow or push to a connected branch, then refresh this page.</small>{{end}}</div>{{end}}
 </div>
 {{if .Refresh}}<p><small>Refreshing every 3 seconds while a run is active.</small></p>{{end}}
 </main></html>

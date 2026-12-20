@@ -163,3 +163,45 @@ func TestRetry(t *testing.T) {
 	}
 	t.Fatal("retry timed out")
 }
+
+func TestRunFilters(t *testing.T) {
+	t.Setenv("RUNS_DB", filepath.Join(t.TempDir(), "runs.db"))
+	db, err := history.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	_, err = db.Exec(`INSERT INTO runs(space,project,repository,branch,sha,started,finished,status) VALUES
+ ('demo','TEAM','app','main','abc',1,2,'passed'),
+ ('','TEAM','old','main','abc',1,2,'passed'),
+ ('demo','TEAM','web','main','abc',1,2,'passed'),
+ ('demo','OTHER','app','main','abc',1,2,'passed');
+ WITH RECURSIVE n(x) AS (VALUES(1) UNION ALL SELECT x+1 FROM n WHERE x<100)
+ INSERT INTO runs(space,project,repository,branch,sha,started,finished,status)
+ SELECT 'other','TEAM','app','main','abc',1,2,'passed' FROM n`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := handler(db, false)
+	list := func(query string) string {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", "/?"+query, nil))
+		if w.Code != 200 {
+			t.Fatal(w.Code)
+		}
+		return w.Body.String()
+	}
+	got := list("space=demo&project=TEAM&repository=app")
+	if strings.Count(got, `href="/runs/`) != 1 || !strings.Contains(got, `href="/runs/1"`) || strings.Count(got, " selected") != 3 {
+		t.Fatal("expected one older run and three selected filters")
+	}
+	if !strings.Contains(list("space=~"), `href="/runs/2"`) {
+		t.Fatal("missing unknown space")
+	}
+	if !strings.Contains(list("project=OTHER&repository=web"), "No matching runs") {
+		t.Fatal("expected empty state")
+	}
+	if strings.Count(list("space=demo"), `href="/runs/`) != 3 {
+		t.Fatal("expected three runs")
+	}
+}

@@ -151,7 +151,7 @@ Build with CGO enabled and a C compiler installed for the SQLite driver. In a se
 go run . dashboard
 ```
 
-Open [the dashboard](http://127.0.0.1:8081/) and select a run to browse jobs and expand individual steps. Failed steps open automatically. The full log preserves the original order and is the default view when no act step markers are recognized. The dashboard uses Go HTML templates and CSS. It shows the latest 100 runs and refreshes every three seconds while a displayed run is active. Refresh manually to discover new runs when idle.
+Open [the dashboard](http://127.0.0.1:8081/) and select a run to browse jobs and expand individual steps. Failed steps open automatically. The full log preserves the original order and is the default view when no act step markers are recognized. The dashboard uses Go HTML templates and CSS. Select any combination of **Space**, **Project** and **Repository**, then click **Filter**. Choose **Unknown** for missing metadata. Bookmark the resulting URL to reuse a filter. The dashboard shows the latest 100 matching runs and refreshes every three seconds while a displayed run is active. Refresh manually to discover new runs when idle.
 
 On the native dashboard at `http://127.0.0.1:8081`, open a failed Backlog run and select **Re-run all jobs**. This creates a separate run and opens its log. Retries clone the original branch with its history and require the original SHA to remain on that branch. A matching active run blocks duplicate retries.
 

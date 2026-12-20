@@ -83,11 +83,21 @@ func handler(db *sql.DB, retries bool) http.Handler {
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'")
 		id := r.PathValue("id")
 		const columns = "SELECT id,concat_ws('/',nullif(space,''),nullif(project,''),repository),branch,sha,status,started,finished,"
-		query := columns + "'',0 FROM runs ORDER BY id DESC LIMIT 100"
+		var query string
+		var filters []runFilter
 		var args []any
 		if id != "" {
 			query = columns + "output,EXISTS(SELECT 1 FROM sources WHERE run_id=runs.id) FROM runs WHERE id=?"
 			args = []any{id}
+		} else {
+			var where string
+			var err error
+			filters, where, args, err = runFilters(db, r.URL.Query())
+			if err != nil {
+				http.Error(w, "Cannot load filters", 500)
+				return
+			}
+			query = columns + "'',0 FROM runs" + where + " ORDER BY id DESC LIMIT 100"
 		}
 		rows, err := db.Query(query, args...)
 		if err != nil {
@@ -96,9 +106,11 @@ func handler(db *sql.DB, retries bool) http.Handler {
 		}
 		defer rows.Close()
 		data := struct {
+			Filters         []runFilter
+			Filtered        bool
 			Runs            []runRow
 			Detail, Refresh bool
-		}{Detail: id != ""}
+		}{Detail: id != "", Filters: filters, Filtered: id == "" && len(args) > 0}
 		for rows.Next() {
 			var row runRow
 			var start int64

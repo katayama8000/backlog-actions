@@ -23,3 +23,4 @@ The first milestone is to run a simple workflow on a push to a trusted Backlog G
 - [x] **7a. Show run details and logs.** Store logs in SQLite and refresh the detail page every three seconds during a run.
 - [x] **7b. Group logs by job and step.** Add navigation for longer workflows.
 - [x] **7c. Re-run all jobs.** Retry a failed Backlog run at its original commit from the native dashboard.
+- [x] **7d. Filter runs.** Search history by space, project and repository.
