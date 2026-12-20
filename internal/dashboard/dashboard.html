@@ -21,7 +21,7 @@
 {{if .CanRetry}}<form method="post" action="/runs/{{.ID}}/retry"><button class="refresh" type="submit">↻ Re-run all jobs</button></form>{{end}}
 </div>
 {{if .Jobs}}
-<div class="jump">Jobs {{range $i, $job := .Jobs}}<a href="#job-{{$i}}">{{$job.Name}}</a>{{end}}<a href="#raw">Full log</a></div>
+{{if gt (len .Jobs) 1}}<div class="jump">Jobs {{range $i, $job := .Jobs}}<a href="#job-{{$i}}">{{$job.Name}}</a>{{end}}</div>{{end}}
 {{range $i, $job := .Jobs}}
 <h2 class="job" id="job-{{$i}}">{{.Name}} {{with .Status}}<span class="badge {{.}}">{{.}}</span>{{end}}</h2>
 {{range .Steps}}
