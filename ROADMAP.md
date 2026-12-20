@@ -1,0 +1,12 @@
+# Roadmap
+
+The first milestone is to run a simple workflow on a push to a trusted Backlog Git repository and see the result in the server log.
+
+- [x] **1. Receive a webhook.** Accept a simulated Backlog project webhook at `POST /webhook` and log Git pushes.
+- [ ] **2. Identify the push.** Verify the payload format with a real example. Extract the repository, branch, and commit SHA. Skip branch deletions.
+- [ ] **3. Check out the commit.** Authenticate incoming requests and restrict builds to an approved repository. Fetch the exact commit into a temporary directory and clean up after each run.
+- [ ] **4. Run the workflow.** Use [act](https://github.com/nektos/act) in an isolated runner to execute `.backlog/workflows/ci.yml`. Start with a single `echo` step. Capture the logs and exit code.
+
+## After the first successful run
+
+- [ ] **5. Report results to Backlog.** Find the open pull request for the pushed branch and post a comment with the commit SHA and build result. Skip commenting if no pull request matches.
