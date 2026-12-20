@@ -51,4 +51,4 @@ To enable verification in the server, point it at a local Git repository and spe
 LOCAL_GIT_DIR=/absolute/path/to/app BACKLOG_PROJECT=DEMO BACKLOG_REPO=app go run .
 ```
 
-Use full commit IDs in the notification. The server logs the current branch tip only if it appears in the reported commits. If the branch has advanced beyond those commits, the server skips verification. It never checks out or runs code.
+Use full commit IDs in the notification. The server logs the current branch tip only if it appears in the reported commits. If the branch has advanced beyond those commits, the server skips verification. For a matching tip, the server makes a shallow clone in a temporary directory, checks out the verified commit, and removes the directory when the request ends. It does not run workflows.

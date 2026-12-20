@@ -28,3 +28,13 @@ func verifiedTip(ctx context.Context, repository, ref string, commits []string) 
 	}
 	return "", errTipNotReported
 }
+
+func checkout(ctx context.Context, repo, branch, sha, dir string) error {
+	// --no-local makes Git honor --depth even for a local repository.
+	if err := exec.CommandContext(ctx, "git", "clone", "--no-local", "--depth=1",
+		"--no-checkout", "--branch", branch, "--", repo, dir).Run(); err != nil {
+		return err
+	}
+	// Pin the verified commit even if the branch moved since ls-remote.
+	return exec.CommandContext(ctx, "git", "-C", dir, "checkout", "--detach", sha).Run()
+}

@@ -67,13 +67,25 @@ func handleWebhook(w http.ResponseWriter, r *http.Request) {
 	// Only query a local repository explicitly configured for this project.
 	if repo := os.Getenv("LOCAL_GIT_DIR"); filepath.IsAbs(repo) &&
 		event.Project.Key == os.Getenv("BACKLOG_PROJECT") && push.Repository.Name == os.Getenv("BACKLOG_REPO") {
-		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 		defer cancel()
 		sha, err := verifiedTip(ctx, repo, push.Ref, commits)
 		if err != nil {
 			log.Printf("Skipping push: %v", err)
 		} else {
 			log.Printf("Verified branch tip: %s", sha)
+			dir, err := os.MkdirTemp("", "backlog-actions-*")
+			if err != nil {
+				http.Error(w, "cannot create workspace", http.StatusInternalServerError)
+				return
+			}
+			defer os.RemoveAll(dir)
+			if err := checkout(ctx, repo, branch, sha, dir); err != nil {
+				log.Printf("Skipping checkout: %v", err)
+				http.Error(w, "checkout failed", http.StatusInternalServerError)
+				return
+			}
+			log.Printf("Checked out %s", sha)
 		}
 	}
 	w.WriteHeader(http.StatusNoContent)
