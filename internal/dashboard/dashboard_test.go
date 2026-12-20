@@ -34,6 +34,9 @@ func TestDashboard(t *testing.T) {
 	if !strings.Contains(get("/", 200), `href="/dashboard.css"`) || get("/dashboard.css", 200) != string(stylesheet) {
 		t.Fatal("missing dashboard stylesheet")
 	}
+	if !strings.Contains(get("/", 200), `rel="icon" type="image/svg+xml" href="/favicon.svg"`) || get("/favicon.svg", 200) != string(favicon) {
+		t.Fatal("missing dashboard favicon")
+	}
 	get("/runs/404", 404)
 	_, err = db.Exec("insert into runs(repo,branch,sha,status,started) values('DEMO/app','main','123456789','running',100)")
 	if err != nil {

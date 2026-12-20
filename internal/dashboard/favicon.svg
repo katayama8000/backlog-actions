@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>Backlog Actions</title>
+  <rect width="64" height="64" rx="11" fill="#42ce9f"/>
+  <g fill="none" stroke="white" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+    <circle cx="19.5" cy="21" r="10.5"/>
+    <circle cx="48" cy="21" r="5.5"/>
+    <circle cx="44" cy="45" r="9"/>
+    <path d="M30 21h12.5M19.5 31.5V41q0 4 4 4H35M40 45l3 3 5-5"/>
+    <path d="M17 17v8l6-4z" fill="white" stroke-width="2"/>
+  </g>
+</svg>

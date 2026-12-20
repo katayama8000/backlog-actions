@@ -1,3 +1,5 @@
+<img src="internal/dashboard/favicon.svg" alt="" width="80" height="80">
+
 # backlog-actions
 
 A small Go prototype for running CI on Backlog Git. The goal is to run workflows from `.backlog/workflows/` on each push.

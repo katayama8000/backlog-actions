@@ -5,4 +5,5 @@
 !internal/**/*.go
 !internal/dashboard/dashboard.html
 !internal/dashboard/dashboard.css
+!internal/dashboard/favicon.svg
 **/*_test.go

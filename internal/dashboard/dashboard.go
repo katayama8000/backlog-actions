@@ -18,6 +18,9 @@ import (
 //go:embed dashboard.html
 var page string
 
+//go:embed favicon.svg
+var favicon []byte
+
 //go:embed dashboard.css
 var stylesheet []byte
 
@@ -67,13 +70,17 @@ func handler(db *sql.DB, retries bool) http.Handler {
 			http.Redirect(w, r, "/runs/"+strconv.FormatInt(next, 10), http.StatusSeeOther)
 		})
 	}
+	mux.HandleFunc("GET /favicon.svg", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/svg+xml")
+		w.Write(favicon)
+	})
 	mux.HandleFunc("GET /dashboard.css", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/css; charset=utf-8")
 		w.Write(stylesheet)
 	})
 	show := func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'")
 		id := r.PathValue("id")
 		query := "SELECT id,repo,branch,sha,status,started,finished,'',0 FROM runs ORDER BY id DESC LIMIT 100"
 		var args []any
