@@ -24,10 +24,10 @@ func Run(args []string) error {
 	if !regexp.MustCompile(`^[0-9a-f]{40}$`).MatchString(sha) {
 		return errors.New("expected a full 40-character commit SHA")
 	}
-	return build(buildJob{repo: repo, branch: branch, commits: []string{sha}}, "")
+	return build(buildJob{repo: repo, branch: branch, commits: []string{sha}}, "", nil)
 }
 
-func build(job buildJob, key string) error {
+func build(job buildJob, key string, branches []string) error {
 	repo, branch := job.repo, job.branch
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
@@ -37,7 +37,11 @@ func build(job buildJob, key string) error {
 		if err := verifyPR(ctx, repo, key, branch, job.pr); err != nil {
 			return err
 		}
-		sha, err = branchTip(ctx, repo, "refs/heads/"+branch)
+		if job.pr.Action == "synchronize" {
+			sha, err = verifiedTip(ctx, repo, "refs/heads/"+branch, job.commits)
+		} else {
+			sha, err = branchTip(ctx, repo, "refs/heads/"+branch)
+		}
 	} else {
 		sha, err = verifiedTip(ctx, repo, "refs/heads/"+branch, job.commits)
 	}
@@ -48,7 +52,25 @@ func build(job buildJob, key string) error {
 	if err != nil {
 		return err
 	}
-	return recordedBuild(ctx, repo, project+"/"+name, branch, sha, os.Stdout, job.pr)
+	// Only webhook pushes fan out. A failed push workflow must not suppress PR checks.
+	var prs []pullRequest
+	var lookupErr error
+	if job.pr == nil && key != "" {
+		lookup, stop := context.WithTimeout(ctx, 30*time.Second)
+		prs, lookupErr = openPRs(lookup, repo, key, branch, branches)
+		stop()
+	}
+	result := recordedBuild(ctx, repo, project+"/"+name, branch, sha, os.Stdout, job.pr)
+	if lookupErr != nil {
+		return errors.Join(result, fmt.Errorf("find open PRs: %w", lookupErr))
+	}
+	for _, pr := range prs {
+		follow := buildJob{repo: repo, branch: branch, pr: &pr, commits: []string{sha}}
+		if err := build(follow, key, nil); err != nil {
+			result = errors.Join(result, fmt.Errorf("PR #%d: %w", pr.Number, err))
+		}
+	}
+	return result
 }
 
 func repositoryNames(repo string) (string, string, error) {

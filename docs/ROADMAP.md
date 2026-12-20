@@ -20,7 +20,7 @@ The first milestone is to run a simple workflow on a push to a trusted Backlog G
 - [x] **4d. Filter workflows by branch.** Apply push branch filters within the trusted branch list.
 
 - [x] **4e. Handle PR creation and edits.** Test the source tip with `act pull_request`. Verified with mock notifications and Docker.
-- [ ] **4f. Synchronize PR checks.** Detect additional commits on open PRs.
+- [x] **4f. Synchronize PR checks.** Match verified Git pushes to open PRs and run checks on the same commit. Tested with a simulated PR and Docker.
 
 ## After the first successful run
 

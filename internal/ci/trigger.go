@@ -18,6 +18,7 @@ func matchesEvent(file, branch string, pr *pullRequest) (bool, error) {
 		event = "pull_request"
 		branch = pr.Base
 	}
+	defaultAction := pr == nil || pr.Action == "opened" || pr.Action == "synchronize"
 	data, err := os.ReadFile(file)
 	if err != nil {
 		return false, err
@@ -31,13 +32,13 @@ func matchesEvent(file, branch string, pr *pullRequest) (bool, error) {
 	on := workflow.On
 	switch on.Kind {
 	case yaml.ScalarNode:
-		return on.Value == event && (pr == nil || pr.Action == "opened"), nil
+		return on.Value == event && defaultAction, nil
 	case yaml.SequenceNode:
 		var events []string
 		if err := on.Decode(&events); err != nil {
 			return false, err
 		}
-		return slices.Contains(events, event) && (pr == nil || pr.Action == "opened"), nil
+		return slices.Contains(events, event) && defaultAction, nil
 	case yaml.MappingNode:
 		var events map[string]yaml.Node
 		if err := on.Decode(&events); err != nil {

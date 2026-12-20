@@ -44,6 +44,10 @@ func projectRepos(urls []string) (string, map[string]string, error) {
 
 type repoLoader func() ([]string, error)
 
+func trustedBranches(branch string) []string {
+	return append([]string{branch}, strings.Split(os.Getenv("BACKLOG_EXTRA_BRANCHES"), ",")...)
+}
+
 func Serve(addr, branch string, urls []string, reload repoLoader, key string) error {
 	project, repos, err := projectRepos(urls)
 	if err != nil {
@@ -55,9 +59,10 @@ func Serve(addr, branch string, urls []string, reload repoLoader, key string) er
 	}
 	os.Unsetenv("WEBHOOK_TOKEN")
 	jobs := make(chan buildJob, 8)
+	branches := trustedBranches(branch)
 	go func() {
 		for job := range jobs {
-			if err := build(job, key); err != nil {
+			if err := build(job, key, branches); err != nil {
 				log.Printf("Build failed or skipped: %v", err)
 			}
 		}
@@ -69,7 +74,7 @@ func Serve(addr, branch string, urls []string, reload repoLoader, key string) er
 
 func remoteHandler(project string, repos map[string]string, branch, token string, jobs chan<- buildJob, reload repoLoader, allowPR bool) http.Handler {
 	// Publish immutable snapshots. Only a cache miss waits for the API.
-	branches := append([]string{branch}, strings.Split(os.Getenv("BACKLOG_EXTRA_BRANCHES"), ",")...)
+	branches := trustedBranches(branch)
 	var current atomic.Pointer[map[string]string]
 	current.Store(&repos)
 	var refresh sync.Mutex

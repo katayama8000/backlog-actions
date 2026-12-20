@@ -219,7 +219,7 @@ name: PR checks
 on:
   pull_request:
     branches: [main]
-    types: [opened, edited]
+    types: [opened, edited, synchronize]
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -227,7 +227,9 @@ jobs:
       - run: echo "$GITHUB_HEAD_REF -> $GITHUB_BASE_REF"
 ```
 
-Backlog creation (18) maps to `opened` and update (19) to `edited`. Include `edited` explicitly to run on edits. A plain `on: pull_request` runs on creation. Branch filters apply to the destination. Additional Git pushes remain push events. There is no automatic `synchronize`, merge simulation, comment posting or status reporting.
+Backlog creation (18) maps to `opened` and update (19) to `edited`. Include `edited` explicitly to run on edits. A plain `on: pull_request` runs on creation and synchronization. Branch filters apply to the destination. There is no merge simulation, comment posting or status reporting.
+
+Keep Git push notifications enabled for synchronization. With an API key, each verified webhook push also queries the [open PR list](https://developer.nulab.com/docs/backlog/api/2/get-pull-request-list/). Each PR whose source matches the pushed branch and whose target is trusted gets a separate `synchronize` attempt after the push run, even if the push workflow fails. A workflow listening to both events can therefore run twice. The worker checks that the PR is still open and the pushed commit is still the branch tip. If the list request fails, the push run still proceeds and the receiver logs the lookup error. Manual runs and retries do not trigger this lookup.
 
 The worker checks the [open PR and its branches](https://developer.nulab.com/docs/backlog/api/2/get-pull-request/) and tests the source branch tip at processing time, including that commit's workflow files. [act](https://nektosact.com/usage/) receives a minimal event with the action, number, head ref and SHA, and base ref. Retries reuse the saved event and commit without checking the current PR state.
 
