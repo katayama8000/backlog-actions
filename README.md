@@ -2,7 +2,7 @@
 
 A small Go prototype for running CI on Backlog Git. The goal is to run workflows from `.backlog/workflows/` on each push.
 
-Today, the server listens on localhost and logs Git pushes from Backlog project webhooks. It has no authentication. Keep it local, use only trusted repositories, and leave workflow execution disabled unless testing.
+Today, the server listens on localhost and logs Git pushes from Backlog project webhooks. The default endpoint has no authentication. Keep it local, use only trusted repositories, and leave workflow execution disabled unless testing.
 
 ## Try it locally
 
@@ -86,3 +86,16 @@ go run . run demo@demo.git.backlog.com:/DEMO/app.git main 0123456789abcdef012345
 ```
 
 This command runs once without starting the webhook server. It verifies the branch tip, clones the commit into a temporary directory, runs `.backlog/workflows/ci.yml` if present, and removes the directory. A failed workflow returns a nonzero status. Include `actions/checkout@v4` before steps that need repository files. Only use this command with code you trust.
+
+## Trigger a trusted build from a project webhook
+
+The experimental `serve` mode listens only on 127.0.0.1:8080. Use a dedicated test environment and a branch where every contributor is trusted. Anyone who can change that branch can run code. The token protects the endpoint but does not prove Backlog sent a request.
+
+```sh
+export WEBHOOK_TOKEN="$(openssl rand -hex 32)"
+go run . serve demo@demo.git.backlog.com:/DEMO/app.git main
+```
+
+This mode requires SSH access, Docker, and act. It runs workflows automatically without the local demo's `RUN_ACT` switch. Use a Backlog **project webhook** for Git pushes only. The target path is `/webhook/<token>`, with the generated token in place of the placeholder. Keep the URL secret and out of access logs. For external delivery, use HTTPS and an isolated runner. Do not expose a developer workstation to untrusted workflows.
+
+The server accepts only matching project, repository and branch names. It returns HTTP 202 for a queued push, 204 for ignored events, and 503 when all eight waiting slots are full. One worker verifies the current branch tip against the reported commit IDs before checkout. The queue lives in memory, so restarting loses pending work. Repeated notifications can run the same commit again. Check the server output for the final result.

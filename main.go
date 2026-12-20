@@ -15,8 +15,14 @@ const gitPush = 12
 
 func main() {
 	if len(os.Args) > 1 {
+		if os.Args[1] == "serve" {
+			if len(os.Args) != 4 {
+				log.Fatal("usage: backlog-actions serve <backlog-ssh-url> <branch>")
+			}
+			log.Fatal(serveRemote(os.Args[2], os.Args[3]))
+		}
 		if os.Args[1] != "run" {
-			log.Fatal("expected run or no arguments")
+			log.Fatal("expected run, serve or no arguments")
 		}
 		if err := runOnce(os.Args[2:]); err != nil {
 			log.Fatal(err)
@@ -45,23 +51,28 @@ type webhookEvent struct {
 	} `json:"content"`
 }
 
-func handleWebhook(w http.ResponseWriter, r *http.Request) {
+type pushInfo struct {
+	project, repository, branch string
+	commits                     []string
+}
+
+func readPush(w http.ResponseWriter, r *http.Request) *pushInfo {
 	var event webhookEvent
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&event); err != nil || event.Type == 0 {
 		http.Error(w, "invalid event", http.StatusBadRequest)
-		return
+		return nil
 	}
 
 	push := event.Content
 	branch, isBranch := strings.CutPrefix(push.Ref, "refs/heads/")
 	if event.Type != gitPush || push.ChangeType == "delete" || !isBranch || branch == "" {
 		w.WriteHeader(http.StatusNoContent)
-		return
+		return nil
 	}
 
 	if event.Project.Key == "" || push.Repository.Name == "" {
 		http.Error(w, "missing project or repository", http.StatusBadRequest)
-		return
+		return nil
 	}
 
 	// Log all reported revisions without assuming which one is the branch tip.
@@ -71,14 +82,23 @@ func handleWebhook(w http.ResponseWriter, r *http.Request) {
 			commits = append(commits, revision.SHA)
 		}
 	}
-	log.Printf("Git push received project=%q repository=%q branch=%q commits=%q",
-		event.Project.Key, push.Repository.Name, branch, commits)
+
+	return &pushInfo{event.Project.Key, push.Repository.Name, branch, commits}
+}
+
+func handleWebhook(w http.ResponseWriter, r *http.Request) {
+	info := readPush(w, r)
+	if info == nil {
+		return
+	}
+	branch, commits := info.branch, info.commits
+	log.Printf("Git push received project=%q repository=%q branch=%q commits=%q", info.project, info.repository, branch, commits)
 	// Only query a local repository explicitly configured for this project.
 	if repo := os.Getenv("LOCAL_GIT_DIR"); filepath.IsAbs(repo) &&
-		event.Project.Key == os.Getenv("BACKLOG_PROJECT") && push.Repository.Name == os.Getenv("BACKLOG_REPO") {
+		info.project == os.Getenv("BACKLOG_PROJECT") && info.repository == os.Getenv("BACKLOG_REPO") {
 		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 		defer cancel()
-		sha, err := verifiedTip(ctx, repo, push.Ref, commits)
+		sha, err := verifiedTip(ctx, repo, "refs/heads/"+branch, commits)
 		if err != nil {
 			log.Printf("Skipping push: %v", err)
 		} else {
