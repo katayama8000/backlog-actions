@@ -1,3 +1,5 @@
 /backlog-actions
 *.db
 *.db-*
+
+/dist/
