@@ -6,7 +6,7 @@ A small Go prototype for running CI on Backlog Git. The goal is to run workflows
 
 Today, the server listens on localhost and logs Git pushes from Backlog project webhooks. The default endpoint has no authentication. Keep it local, use only trusted repositories, and leave workflow execution disabled unless testing.
 
-[Architecture and push flow](docs/ARCHITECTURE.md) · [Database schema](docs/DATABASE.md) · [Roadmap](docs/ROADMAP.md) · [Production risks](docs/PRODUCTION.md)
+[Native binaries and deployment](docs/BINARIES.md) · [Architecture and push flow](docs/ARCHITECTURE.md) · [Database schema](docs/DATABASE.md) · [Roadmap](docs/ROADMAP.md) · [Production risks](docs/PRODUCTION.md)
 
 ## Project layout
 
