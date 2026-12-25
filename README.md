@@ -19,6 +19,10 @@ Today, the server listens on localhost and logs Git pushes from Backlog project 
 
 Tests live next to the code they cover. Run the suite with `go test ./...`.
 
+## Install from a release
+
+Download `backlog-actions-compose.tar.gz` and `SHA256SUMS` from a release that includes the Compose bundle. Follow the [installation guide](deploy/compose/INSTALL.md) to run the versioned GHCR image without cloning the repository. See [release builds](docs/BINARIES.md) for publication and access requirements.
+
 ## Run with Docker Compose
 
 For automatic push builds on separate hosts, follow the [self-hosted Compose guide](deploy/compose/README.md). Run `make help` at the repository root for development commands and [Compose shortcuts](deploy/compose/README.md#make-shortcuts). The root Compose file below starts the local demo.

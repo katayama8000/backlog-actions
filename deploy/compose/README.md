@@ -1,6 +1,8 @@
 # Self-hosted Compose pilot
 
-For a trusted repository, use [server.yaml](server.yaml) on the management host and [worker.yaml](worker.yaml) on a dedicated Linux VM. Install Docker Engine and Compose v2 with `up --wait` support on each host. Check out the same revision on both and run the commands below from `deploy/compose`. These stacks build the image locally. The root [demo](../../compose.yml) is independent.
+For a trusted repository, use [server.yaml](server.yaml) on the management host and [worker.yaml](worker.yaml) on a dedicated Linux VM. Install Docker Engine and Compose v2 with `up --wait` support on each host. Use the same release bundle or source revision on both hosts. Run Make from the top directory and raw Compose commands from `deploy/compose`.
+
+**Release bundles** contain a `RELEASE_IMAGE` file and pull a pinned GHCR image. In the raw Compose examples below, use `pull server` or `pull worker` in place of `build server` or `build worker`. Make selects the correct operation automatically. Source checkouts build locally.
 
 | Host | Services and access |
 | --- | --- |
@@ -11,13 +13,13 @@ For a trusted repository, use [server.yaml](server.yaml) on the management host 
 
 ## Make shortcuts
 
-Run `make help` from the **repository root**. The following GNU Make targets wrap the Compose commands below. Use only the column for the current host.
+Run `make help` from the **top directory**. The following GNU Make targets wrap the Compose commands below. Use only the column for the current host.
 
 | Action | Management host | Dedicated worker VM |
 | --- | --- | --- |
 | Copy example without overwriting settings | `make server-init` | `make worker-init` |
 | Validate configuration | `make server-check` | `make worker-check` |
-| Validate, build and wait for healthy services | `make server-up` | `make worker-up` |
+| Validate, pull or build and wait for healthy services | `make server-up` | `make worker-up` |
 | Show status | `make server-ps` | `make worker-ps` |
 | Follow logs | `make server-logs` | `make worker-logs` |
 | Stop and keep volumes | `make server-down` | `make worker-down` |
@@ -82,7 +84,7 @@ docker compose --env-file worker.env -f worker.yaml exec -T worker \
 
 ## 3. Verify and operate
 
-Register the HTTPS webhook in the Backlog project for Git pushes. Push a [test workflow](../../README.md#run-a-local-workflow) to the configured branch. Confirm the SHA, output and final status in the dashboard.
+Register the HTTPS webhook in the Backlog project for Git pushes. Push a test workflow under `.backlog/workflows/` to the configured branch. Confirm the SHA, output and final status in the dashboard.
 
 - For a failed probe, inspect `docker compose --env-file worker.env -f worker.yaml logs --tail=50 worker` and run `docker compose --env-file worker.env -f worker.yaml exec -T worker backlog-actions healthcheck worker https://ci-worker-api.example.com` with the actual private origin. Check permissions, certificate trust and that both tokens match.
 - Each service restarts after process exit unless manually stopped. An unhealthy probe alone does not restart a container.

@@ -5,3 +5,5 @@
 /dist/
 
 /deploy/compose/*.env
+
+/backlog-actions-compose.tar.gz
