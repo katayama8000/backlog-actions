@@ -68,6 +68,10 @@ func (a *workerAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	var err error
 	switch r.URL.Path {
+	case "/worker/health":
+		// Authenticated read-only probe. Never take a lease for a health check.
+		var singleton int
+		err = a.db.QueryRowContext(r.Context(), "SELECT singleton FROM worker_state WHERE singleton=1").Scan(&singleton)
 	case "/worker/claim":
 		var task assignment
 		task, err = a.claim()

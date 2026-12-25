@@ -1,0 +1,32 @@
+name: backlog-actions-worker
+services:
+  worker:
+    image: ${BACKLOG_ACTIONS_IMAGE:-backlog-actions:self-host}
+    build: ../..
+    restart: unless-stopped
+    init: true
+    command: ["worker", "${SERVER_URL:?Set SERVER_URL}"]
+    environment:
+      WORKER_TOKEN_FILE: /run/secrets/worker_token
+    secrets: [worker_token]
+    group_add: ["${DOCKER_GID:?Set DOCKER_GID}"]
+    volumes:
+      - type: bind
+        source: /var/run/docker.sock
+        target: /var/run/docker.sock
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${CHECKOUT_SSH_DIR:?Set CHECKOUT_SSH_DIR}
+        target: /home/runner/.ssh
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "backlog-actions", "healthcheck", "worker", "${SERVER_URL:?Set SERVER_URL}"]
+      interval: 20s
+      timeout: 8s
+      start_period: 5s
+secrets:
+  worker_token:
+    file: ${WORKER_TOKEN_PATH:?Set WORKER_TOKEN_PATH}

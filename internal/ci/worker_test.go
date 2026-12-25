@@ -50,8 +50,14 @@ func TestWorkerLease(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if err := c.post(t.Context(), "health", report{}, nil); err != nil || queueSize(t, q) != 2 {
+		t.Fatal("health probe must leave both jobs waiting", err)
+	}
 	bad := *c
 	bad.token = strings.Repeat("b", 64)
+	if err := bad.post(t.Context(), "health", report{}, nil); err == nil {
+		t.Fatal("health accepted invalid credentials")
+	}
 	if _, err := bad.once(t.Context()); err == nil || queueSize(t, q) != 2 {
 		t.Fatal("invalid token claimed work")
 	}
