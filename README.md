@@ -2,11 +2,9 @@
 
 # backlog-actions
 
-**個人開発の非公式プロジェクトです。株式会社ヌーラボが提供・サポートする Backlog の公式機能ではありません。**
+backlog-actions is a self-hosted CI tool for Backlog Git. When you push code, it runs workflows from `.backlog/workflows/` using [act](https://github.com/nektos/act) and Docker. Open the dashboard to see which commit ran, whether it passed, and the logs for each step.
 
-Backlog Git への push をきっかけに、自分の環境でテストを実行し、結果とログをブラウザで確認できる CI ツールです。現在は技術プレビューです。信頼できるリポジトリを隔離した検証環境でのみお試しください。本番環境での利用は推奨していません。
-
-**Unofficial technology preview.** This independent project is not provided or supported by Nulab. It runs workflows from `.backlog/workflows/` on Backlog Git pushes using [act](https://github.com/nektos/act) and Docker. A local dashboard shows the commit, status and logs for each run. Workflow compatibility is limited to the supported subset.
+**Unofficial technology preview.** Nulab does not provide or support this independent project. It supports a [subset of GitHub Actions workflow syntax](docs/WORKFLOWS.md) and is intended for isolated testing only.
 
 > [!WARNING]
 > Use a dedicated test machine and trusted code only. Workflows and dependencies can execute arbitrary commands. The worker controls its Docker host. Keep production credentials off the machine. The demo webhook and dashboard have no built-in authentication. Keep them private. Read the [production risks](docs/PRODUCTION.md) before testing.
