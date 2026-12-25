@@ -4,6 +4,7 @@ import (
 	"crypto/subtle"
 	"errors"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"regexp"
@@ -12,12 +13,14 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"backlog-actions/internal/history"
 )
 
 type buildJob struct {
-	pr           *pullRequest
-	repo, branch string
-	commits      []string
+	PR           *pullRequest
+	Repo, Branch string
+	Commits      []string
 }
 
 // Validate configured and discovered URLs before accepting pushes. The webhook selects a name.
@@ -58,25 +61,44 @@ func Serve(addr, branch string, urls []string, reload repoLoader, key string) er
 		return errors.New("set WEBHOOK_TOKEN to 32 random bytes encoded as lowercase hex")
 	}
 	os.Unsetenv("WEBHOOK_TOKEN")
-	jobs := make(chan buildJob, 8)
-	branches := trustedBranches(branch)
-	go func() {
-		for job := range jobs {
-			if err := build(job, key, branches); err != nil {
-				log.Printf("Build failed or skipped: %v", err)
-			}
-		}
-	}()
-	server := http.Server{Addr: addr, Handler: remoteHandler(project, repos, branch, token, jobs, reload, key != ""), ReadTimeout: 10 * time.Second}
-	log.Printf("Listening on %s for %s (%d repositories) %s", server.Addr, project, len(repos), branch)
-	return server.ListenAndServe()
-}
-
-func remoteHandler(project string, repos map[string]string, branch, token string, jobs chan<- buildJob, reload repoLoader, allowPR bool) http.Handler {
-	// Publish immutable snapshots. Only a cache miss waits for the API.
+	db, err := history.Open()
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	jobs := newBuildQueue(db)
 	branches := trustedBranches(branch)
 	var current atomic.Pointer[map[string]string]
 	current.Store(&repos)
+	server := http.Server{Addr: addr, Handler: remoteHandler(project, &current, branch, token, jobs, reload, key != ""), ReadTimeout: 10 * time.Second}
+	listener, err := net.Listen("tcp", addr)
+	if err != nil {
+		return err
+	}
+	stop := make(chan struct{})
+	defer close(stop)
+	go jobs.work(stop, func(job buildJob) {
+		if !job.allowed(*current.Load(), branches, key != "") {
+			log.Printf("Skipping queued build outside current configuration: %q %q", job.Repo, job.Branch)
+			return
+		}
+		if err := build(job, key, branches); err != nil {
+			log.Printf("Build failed or skipped: %v", err)
+		}
+	})
+	log.Printf("Listening on %s for %s (%d repositories) %s", server.Addr, project, len(repos), branch)
+	return server.Serve(listener)
+}
+
+func (job buildJob) allowed(repos map[string]string, branches []string, allowPR bool) bool {
+	_, name, err := repositoryNames(job.Repo)
+	return err == nil && repos[name] == job.Repo && job.Branch != "" && slices.Contains(branches, job.Branch) &&
+		(job.PR == nil || (allowPR && job.PR.Base != "" && slices.Contains(branches, job.PR.Base)))
+}
+
+func remoteHandler(project string, current *atomic.Pointer[map[string]string], branch, token string, jobs *buildQueue, reload repoLoader, allowPR bool) http.Handler {
+	// Publish immutable snapshots. Only a cache miss waits for the API.
+	branches := trustedBranches(branch)
 	var refresh sync.Mutex
 	lookup := func(name string) (string, error) {
 		snapshot := current.Load()
@@ -124,13 +146,18 @@ func remoteHandler(project string, repos map[string]string, branch, token string
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
-		select {
-		case jobs <- buildJob{pr: push.pr, repo: repo, branch: push.branch, commits: push.commits}:
-			log.Printf("Queued %s/%s branch=%q commits=%q", project, push.repository, push.branch, push.commits)
-			w.WriteHeader(http.StatusAccepted)
-		default:
-			http.Error(w, "queue full", http.StatusServiceUnavailable)
+		job := buildJob{PR: push.pr, Repo: repo, Branch: push.branch, Commits: push.commits}
+		if err := jobs.enqueue(job); err != nil {
+			if errors.Is(err, errQueueFull) {
+				http.Error(w, "queue full", http.StatusServiceUnavailable)
+			} else {
+				log.Printf("Cannot queue build: %v", err)
+				http.Error(w, "queue unavailable", http.StatusServiceUnavailable)
+			}
+			return
 		}
+		log.Printf("Queued %s/%s branch=%q commits=%q", project, push.repository, push.branch, push.commits)
+		w.WriteHeader(http.StatusAccepted)
 	})
 	return mux
 }

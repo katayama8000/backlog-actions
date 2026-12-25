@@ -24,26 +24,26 @@ func Run(args []string) error {
 	if !regexp.MustCompile(`^[0-9a-f]{40}$`).MatchString(sha) {
 		return errors.New("expected a full 40-character commit SHA")
 	}
-	return build(buildJob{repo: repo, branch: branch, commits: []string{sha}}, "", nil)
+	return build(buildJob{Repo: repo, Branch: branch, Commits: []string{sha}}, "", nil)
 }
 
 func build(job buildJob, key string, branches []string) error {
-	repo, branch := job.repo, job.branch
+	repo, branch := job.Repo, job.Branch
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	var sha string
 	var err error
-	if job.pr != nil {
-		if err := verifyPR(ctx, repo, key, branch, job.pr); err != nil {
+	if job.PR != nil {
+		if err := verifyPR(ctx, repo, key, branch, job.PR); err != nil {
 			return err
 		}
-		if job.pr.Action == "synchronize" {
-			sha, err = verifiedTip(ctx, repo, "refs/heads/"+branch, job.commits)
+		if job.PR.Action == "synchronize" {
+			sha, err = verifiedTip(ctx, repo, "refs/heads/"+branch, job.Commits)
 		} else {
 			sha, err = branchTip(ctx, repo, "refs/heads/"+branch)
 		}
 	} else {
-		sha, err = verifiedTip(ctx, repo, "refs/heads/"+branch, job.commits)
+		sha, err = verifiedTip(ctx, repo, "refs/heads/"+branch, job.Commits)
 	}
 	if err != nil {
 		return fmt.Errorf("verify branch tip: %w", err)
@@ -55,17 +55,17 @@ func build(job buildJob, key string, branches []string) error {
 	// Only webhook pushes fan out. A failed push workflow must not suppress PR checks.
 	var prs []pullRequest
 	var lookupErr error
-	if job.pr == nil && key != "" {
+	if job.PR == nil && key != "" {
 		lookup, stop := context.WithTimeout(ctx, 30*time.Second)
 		prs, lookupErr = openPRs(lookup, repo, key, branch, branches)
 		stop()
 	}
-	result := recordedBuild(ctx, repo, project+"/"+name, branch, sha, os.Stdout, job.pr)
+	result := recordedBuild(ctx, repo, project+"/"+name, branch, sha, os.Stdout, job.PR)
 	if lookupErr != nil {
 		return errors.Join(result, fmt.Errorf("find open PRs: %w", lookupErr))
 	}
 	for _, pr := range prs {
-		follow := buildJob{repo: repo, branch: branch, pr: &pr, commits: []string{sha}}
+		follow := buildJob{Repo: repo, Branch: branch, PR: &pr, Commits: []string{sha}}
 		if err := build(follow, key, nil); err != nil {
 			result = errors.Join(result, fmt.Errorf("PR #%d: %w", pr.Number, err))
 		}

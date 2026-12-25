@@ -97,7 +97,7 @@ jobs:
 	t.Setenv("GIT_CONFIG_COUNT", "1")
 	t.Setenv("GIT_CONFIG_KEY_0", "url."+dir+".insteadOf")
 	t.Setenv("GIT_CONFIG_VALUE_0", syncRepo)
-	if err := build(buildJob{repo: syncRepo, branch: "develop", commits: []string{sha}}, "dummy", []string{"main", "develop"}); err != nil {
+	if err := build(buildJob{Repo: syncRepo, Branch: "develop", Commits: []string{sha}}, "dummy", []string{"main", "develop"}); err != nil {
 		t.Fatal(err)
 	}
 	db, err := history.Open()

@@ -24,7 +24,7 @@ The webhook token is in the URL. It can leak through access logs. Matching the c
 
 ## 3. An accepted build disappears or runs twice
 
-[Serve mode](../internal/ci/remote.go) returns HTTP 202 after writing to an eight-slot memory queue. A restart can lose accepted work. A later push can advance the branch before verification. Repeated deliveries can trigger duplicate builds. A crash after checkout starts can leave a run marked running indefinitely.
+[Serve mode](../internal/ci/remote.go) returns HTTP 202 after committing to an eight-slot SQLite queue. Waiting jobs survive restart. A crash after dequeue can still lose work. A later push can advance the branch before verification. Repeated deliveries can trigger duplicate builds. A crash after checkout starts can leave a run marked running indefinitely.
 
 - Decide whether every push or only the latest branch tip should run. Record the delivery and intended revision durably before acknowledging it. Make intentional retries distinct from duplicate deliveries.
 - Recover abandoned jobs using worker leases. Bound retries and show why a build was skipped, interrupted or rejected. Limit each project's share of worker capacity.
