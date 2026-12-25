@@ -1,5 +1,7 @@
 # Run a separate worker
 
+For containers, follow the [two-host Compose guide](../deploy/compose/README.md). The commands below use native binaries.
+
 Use this experimental mode with one trusted project and a dedicated worker VM. Each receiver supports one active assignment. The receiver and native dashboard share SQLite. Only the worker needs Git, SSH checkout access, act and Docker. The worker opens outbound connections and listens on no port.
 
 ```mermaid

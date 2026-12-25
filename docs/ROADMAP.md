@@ -17,8 +17,9 @@ The next milestone is a self-hosted pilot for one customer, one trusted Backlog 
 
 ## 2. Ship a repeatable Compose installation
 
-- [ ] Publish tagged images for Linux amd64 and arm64. Provide separate server and worker Compose configurations, an example environment file, startup validation, health checks and restart policies.
-- [ ] Document how to provision the dedicated VM, pair the worker, configure SSH and verified host keys, persist history and register the HTTPS project webhook. Keep the local demo separate.
+- [ ] Publish tagged images for Linux amd64 and arm64.
+- [x] Provide [server and worker Compose configurations](../deploy/compose/README.md), example environment files, startup validation, health checks and restart policies.
+- [x] Document how to provision the dedicated VM, pair the worker, configure SSH and verified host keys, persist history and register the HTTPS project webhook. Keep the local demo separate.
 - [ ] Require dashboard authentication, restrict retries to authorized users and expose only the token-protected webhook to Backlog. Document token rotation and keep webhook URLs out of access logs.
 
 **Done when** a tester can follow the guide on clean hosts using released images, see a real push in the dashboard, retry a failure and restart the stack without losing history. Verify unauthenticated dashboard requests and invalid webhook tokens are rejected.

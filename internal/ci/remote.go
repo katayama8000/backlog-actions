@@ -52,16 +52,14 @@ func trustedBranches(branch string) []string {
 	return append([]string{branch}, strings.Split(os.Getenv("BACKLOG_EXTRA_BRANCHES"), ",")...)
 }
 
-func Serve(addr, branch string, urls []string, reload repoLoader, key, workerToken string) error {
+func Serve(addr, branch string, urls []string, reload repoLoader, key, workerToken, token string) error {
 	project, repos, err := projectRepos(urls)
 	if err != nil {
 		return err
 	}
-	token := os.Getenv("WEBHOOK_TOKEN")
 	if !regexp.MustCompile(`^[a-f0-9]{64}$`).MatchString(token) {
 		return errors.New("set WEBHOOK_TOKEN to 32 random bytes encoded as lowercase hex")
 	}
-	os.Unsetenv("WEBHOOK_TOKEN")
 	if workerToken != "" && (!validWorkerToken(workerToken) || workerToken == token) {
 		return errors.New("use a separate 64-character lowercase hex WORKER_TOKEN")
 	}
