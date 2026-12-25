@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"backlog-actions/internal/executor"
 )
 
 const gitPush = 12
@@ -113,7 +115,8 @@ func HandleWebhook(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			defer os.RemoveAll(dir)
-			if err := checkout(ctx, repo, branch, sha, dir); err != nil {
+			job := executor.Job{Repo: repo, Branch: branch, SHA: sha}
+			if err := job.Checkout(ctx, dir); err != nil {
 				log.Printf("Skipping checkout: %v", err)
 				http.Error(w, "checkout failed", http.StatusInternalServerError)
 				return

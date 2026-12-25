@@ -1,4 +1,4 @@
-package ci
+package executor
 
 import (
 	"context"
@@ -13,13 +13,13 @@ import (
 
 const workflowDir = ".backlog/workflows"
 
-var errNoWorkflow = errors.New("no workflow files found, skipping")
+var ErrNoWorkflow = errors.New("no workflow files found, skipping")
 
 func workflowFiles(dir string) ([]string, error) {
 	for _, folder := range []string{".backlog", workflowDir} {
 		info, err := os.Lstat(filepath.Join(dir, folder))
 		if errors.Is(err, os.ErrNotExist) {
-			return nil, errNoWorkflow
+			return nil, ErrNoWorkflow
 		}
 		if err != nil {
 			return nil, err
@@ -40,12 +40,12 @@ func workflowFiles(dir string) ([]string, error) {
 		}
 	}
 	if len(files) == 0 {
-		return nil, errNoWorkflow
+		return nil, ErrNoWorkflow
 	}
 	return files, nil
 }
 
-func runWorkflows(ctx context.Context, dir, branch, sha string, output io.Writer, pr *pullRequest) error {
+func runWorkflows(ctx context.Context, dir, branch, sha string, output io.Writer, pr *PullRequest) error {
 	files, err := workflowFiles(dir)
 	if err != nil {
 		return err
@@ -91,7 +91,7 @@ func runWorkflows(ctx context.Context, dir, branch, sha string, output io.Writer
 		}
 	}
 	if !ran && len(failures) == 0 {
-		return errNoMatch
+		return ErrNoMatch
 	}
 	return errors.Join(failures...)
 }

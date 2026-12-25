@@ -6,7 +6,7 @@ The [roadmap](ROADMAP.md) tracks features. This document describes failure scena
 
 ## 1. A workflow runs with too much access
 
-The [worker](../internal/ci/workflow.go) uses Docker through act. It disables the default job socket mount, but the runner itself still controls Docker. The native dashboard also starts retries directly. Moving only the webhook worker to an isolated host would leave a second execution path.
+The [worker](../internal/executor/workflow.go) uses Docker through act. It disables the default job socket mount, but the runner itself still controls Docker. The native dashboard also starts retries directly. Moving only the webhook worker to an isolated host would leave a second execution path.
 
 - Run pushes and retries through the same worker boundary. Give each job a disposable environment with CPU, memory, disk and execution limits. Keep the dashboard, history database and long-lived SSH credentials outside that environment.
 - Restrict network access and third-party actions. Use a read-only checkout identity scoped to the repository. Keep credentials out of the workspace.

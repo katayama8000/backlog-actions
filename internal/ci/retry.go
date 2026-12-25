@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"time"
 
+	"backlog-actions/internal/executor"
 	"backlog-actions/internal/history"
 )
 
@@ -58,7 +59,7 @@ func Retry(db *sql.DB, id int64) (int64, error) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 		defer cancel()
-		if err := executeBuild(ctx, repo, branch, sha, io.Discard, record, checkoutRetry); err != nil {
+		if err := executeBuild(ctx, executor.Local{}, executor.Job{Repo: repo, Branch: branch, SHA: sha, Retry: true}, io.Discard, record); err != nil {
 			log.Printf("Retry #%d: %v", next, err)
 		}
 	}()

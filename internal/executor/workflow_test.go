@@ -1,4 +1,4 @@
-package ci
+package executor
 
 import (
 	"errors"
@@ -11,7 +11,7 @@ import (
 
 func TestWorkflowFiles(t *testing.T) {
 	dir := t.TempDir()
-	if _, err := workflowFiles(dir); !errors.Is(err, errNoWorkflow) {
+	if _, err := workflowFiles(dir); !errors.Is(err, ErrNoWorkflow) {
 		t.Fatal(err)
 	}
 	folder := filepath.Join(dir, workflowDir)
@@ -26,7 +26,7 @@ func TestWorkflowFiles(t *testing.T) {
 	if err := os.Symlink("README.md", filepath.Join(folder, "link.yml")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := workflowFiles(dir); !errors.Is(err, errNoWorkflow) {
+	if _, err := workflowFiles(dir); !errors.Is(err, ErrNoWorkflow) {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"lint.yml", "build.yaml"} {
@@ -74,7 +74,7 @@ func TestSkippedBranch(t *testing.T) {
 	if err := os.WriteFile(file, []byte("on:\n  push:\n    branches: [main]\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := runWorkflows(t.Context(), dir, "develop", "abc", io.Discard, nil); !errors.Is(err, errNoMatch) {
+	if err := runWorkflows(t.Context(), dir, "develop", "abc", io.Discard, nil); !errors.Is(err, ErrNoMatch) {
 		t.Fatal(err)
 	}
 }
