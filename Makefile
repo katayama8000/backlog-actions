@@ -2,16 +2,17 @@
 
 DEPLOY := deploy/compose
 ROLES := server worker
+PREPARE := $(if $(wildcard RELEASE_IMAGE),pull,build)
 COMPOSE = docker compose --env-file $(DEPLOY)/$*.env -f $(DEPLOY)/$*.yaml
 
 .PHONY: help build test vet
 help:
 	@printf '%s\n' \
-	  'Local development: make build | test | vet' \
+	  $(if $(wildcard RELEASE_IMAGE),,'Local development: make build | test | vet') \
 	  'Self-hosting: make server-<action> or make worker-<action>' \
 	  '  init    Copy the example env file unless one already exists' \
 	  '  check   Validate the Compose configuration' \
-	  '  up      Validate, build and start the stack, then wait for health' \
+	  '  up      Validate, $(PREPARE) and start the stack, then wait for health' \
 	  '  ps      Show service status' \
 	  '  logs    Follow the last 100 log lines and new output' \
 	  '  down    Stop the stack and retain volumes' \
@@ -35,7 +36,7 @@ $(addsuffix -check,$(ROLES)): %-check:
 	$(COMPOSE) config -q
 
 $(addsuffix -up,$(ROLES)): %-up: %-check
-	$(COMPOSE) build $*
+	$(COMPOSE) $(PREPARE) $*
 	$(COMPOSE) up -d --no-build --pull never --wait
 
 $(addsuffix -ps,$(ROLES)): %-ps:

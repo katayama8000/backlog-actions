@@ -17,7 +17,8 @@ The next milestone is a self-hosted pilot for one customer, one trusted Backlog 
 
 ## 2. Ship a repeatable Compose installation
 
-- [ ] Publish tagged images for Linux amd64 and arm64.
+- [x] Automate tagged GHCR image builds for Linux amd64 and arm64 and package a digest-pinned Compose bundle.
+- [ ] Verify the first tagged release and customer pull access from clean hosts.
 - [x] Provide [server and worker Compose configurations](../deploy/compose/README.md), example environment files, startup validation, health checks and restart policies.
 - [x] Document how to provision the dedicated VM, pair the worker, configure SSH and verified host keys, persist history and register the HTTPS project webhook. Keep the local demo separate.
 - [ ] Require dashboard authentication, restrict retries to authorized users and expose only the token-protected webhook to Backlog. Document token rotation and keep webhook URLs out of access logs.

@@ -29,7 +29,7 @@ export WORKER_TOKEN="$(cat /run/secrets/backlog-worker)"
 backlog-actions serve demo@demo.git.backlog.com:/DEMO/app.git main
 ```
 
-Confirm the receiver prints `Remote worker mode enabled` before sending a push. Configure the [project webhook](../README.md#trigger-a-trusted-build-from-a-project-webhook) as usual. The same setting works with `serve-project`. Start the native dashboard in a separate shell with the same database path:
+Confirm the receiver prints `Remote worker mode enabled` before sending a push. Configure the project webhook for Git pushes to `/webhook/<webhook-token>` over HTTPS. The same setting works with `serve-project`. Start the native dashboard in a separate shell with the same database path:
 
 ```sh
 RUNS_DB=/var/lib/backlog-actions/runs.db backlog-actions dashboard

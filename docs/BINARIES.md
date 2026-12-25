@@ -1,6 +1,14 @@
 # Native binaries
 
-The [build workflow](../.github/workflows/binaries.yml) builds with CGO on each target, runs the Go tests and starts the dashboard with an empty tool path. Use **Actions → Native binaries → Run workflow** for a trial build. Download the artifact for your machine and unzip it. Pushing a version tag matching `v*` prepares a draft release with SHA256SUMS after all four builds pass. Review it before publishing. Neither operation updates a server.
+The [build workflow](../.github/workflows/binaries.yml) builds with CGO on each target, runs the Go tests and starts the dashboard with an empty tool path. Use **Actions → Release builds → Run workflow** for a trial build. Download the artifact for your machine and unzip it. Manual runs build and test both Linux images without pushing to GHCR or preparing a release. Neither operation updates a server.
+
+## Container publication and release drafts
+
+Pushing a Docker-compatible version tag matching `v*` (for example `v0.1.0`) triggers publication. After the four native builds pass, the workflow builds and smoke-tests the Docker image on native Linux amd64 and arm64 runners. A separate job uses the repository token with package write access to push both tested images under unique build tags and create `ghcr.io/<owner>/<repo>:<version>`. It verifies the index platforms. There is no floating `latest` tag.
+
+**The image is pushed before the GitHub release is published.** Review repository package permissions before tagging. GHCR [defaults new packages to private](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry). Confirm the intended customers have pull access. The workflow does not change visibility.
+
+The release remains a draft with four native binaries, `backlog-actions-compose.tar.gz` and `SHA256SUMS`. The [Compose bundle](../deploy/compose/INSTALL.md) pins the index digest so both hosts use the tested release even if the tag moves. Verify package access and review the draft before publishing.
 
 | Machine | Artifact |
 | --- | --- |
