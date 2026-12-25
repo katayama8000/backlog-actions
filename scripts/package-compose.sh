@@ -14,7 +14,8 @@ dir=deploy/compose
 mkdir -p "$root/$dir" "$root/docs"
 cp Makefile LICENSE "$root/"
 printf '%s\n' "$image" > "$root/RELEASE_IMAGE"
-cp "$dir/INSTALL.md" "$root/README.md"
+# The installation guide moves from deploy/compose to the bundle root.
+sed 's|](README.md)|](deploy/compose/README.md)|g' "$dir/INSTALL.md" > "$root/README.md"
 cp docs/WORKER.md "$root/docs/"
 # Keep source references usable outside a Git checkout.
 source_url="https://github.com/${GITHUB_REPOSITORY:-${image#ghcr.io/}}"
