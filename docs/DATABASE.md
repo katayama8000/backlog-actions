@@ -4,6 +4,12 @@ Each attempt gets one row in `runs`. When the runner knows the Backlog SSH URL, 
 
 The runner and dashboard share `runs.db` in the working directory by default. Set `RUNS_DB` to the same absolute path in both processes to use another file. [history.Open](../internal/history/history.go) creates missing tables at startup.
 
+## Waiting jobs
+
+The standalone `jobs` table stores an integer primary key (`id`) for FIFO order and a JSON text `payload` with the SSH URL, branch, reported commits and optional PR metadata. Credentials are read from the receiver configuration. No run exists yet. The worker deletes the oldest row atomically before verification.
+
+Use one receiver per database. Pause deliveries and drain the queue before backing up. Restoring a backup with queued jobs can replay those deliveries.
+
 ## Upgrading existing history
 
 Stop older processes before upgrading the runner and dashboard together. Back up `runs.db` first. On first open, the [schema migration](../internal/history/schema.go) splits the old `repo` label into `project` and `repository` in one transaction. A matching saved SSH URL supplies the space ID. A label without a slash stays intact in `repository`. Run IDs, logs and results stay unchanged.

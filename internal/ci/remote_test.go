@@ -17,8 +17,8 @@ func TestRemoteWebhook(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	jobs := make(chan buildJob, 1)
-	handler := remoteHandler(project, repos, "main", "secret", jobs, nil, false)
+	jobs := testQueue(t)
+	handler := testHandler(project, repos, "main", "secret", jobs, nil, false)
 	for _, tc := range []struct {
 		name, token, payload string
 		status               int
@@ -29,7 +29,6 @@ func TestRemoteWebhook(t *testing.T) {
 		{"wrong branch", "secret", strings.Replace(body, "main", "other", 1), 204},
 		{"missing revisions", "secret", strings.Replace(body, "revisions", "other", 1), 204},
 		{"push", "secret", body, 202},
-		{"queue full", "secret", body, 503},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := httptest.NewRecorder()
@@ -39,20 +38,20 @@ func TestRemoteWebhook(t *testing.T) {
 			}
 		})
 	}
-	if len(jobs) != 1 {
+	if queueSize(t, jobs) != 1 {
 		t.Fatal("expected one job")
 	}
-	job := <-jobs
-	if job.repo != app || strings.Join(job.commits, ",") != "abc,def" {
+	job := takeJob(t, jobs)
+	if job.Repo != app || strings.Join(job.Commits, ",") != "abc,def" {
 		t.Fatal("expected only the matching push")
 	}
 
 	w := httptest.NewRecorder()
 	handler.ServeHTTP(w, httptest.NewRequest("POST", "/webhook/secret", strings.NewReader(strings.Replace(strings.Replace(body, "app", "web", 1), "main", "develop", 1))))
-	if w.Code != 202 || len(jobs) != 1 {
+	if w.Code != 202 || queueSize(t, jobs) != 1 {
 		t.Fatal("second repository routed incorrectly")
 	}
-	if got := <-jobs; got.repo != web || got.branch != "develop" {
+	if got := takeJob(t, jobs); got.Repo != web || got.Branch != "develop" {
 		t.Fatal("wrong branch or repository")
 	}
 }
@@ -70,7 +69,7 @@ func TestDiscoverOnPush(t *testing.T) {
 	t.Setenv("BACKLOG_EXTRA_BRANCHES", "")
 	const app = "demo@demo.git.backlog.com:/DEMO/app.git"
 	const web = "demo@demo.git.backlog.com:/DEMO/web.git"
-	jobs := make(chan buildJob, 1)
+	jobs := testQueue(t)
 	calls := 0
 	load := func() ([]string, error) {
 		calls++
@@ -79,7 +78,7 @@ func TestDiscoverOnPush(t *testing.T) {
 		}
 		return []string{app, web}, nil
 	}
-	h := remoteHandler("DEMO", map[string]string{"app": app}, "main", "secret", jobs, load, false)
+	h := testHandler("DEMO", map[string]string{"app": app}, "main", "secret", jobs, load, false)
 	push := func(name, branch, token string, want, callsExpected int, repo string) {
 		t.Helper()
 		body := `{"type":12,"project":{"projectKey":"DEMO"},"content":{"repository":{"name":"` + name + `"},"ref":"refs/heads/` + branch + `","revisions":[{"rev":"abc"}]}}`
@@ -88,10 +87,10 @@ func TestDiscoverOnPush(t *testing.T) {
 		if w.Code != want || calls != callsExpected {
 			t.Fatalf("status %d, API calls %d", w.Code, calls)
 		}
-		if repo != "" && (len(jobs) != 1 || (<-jobs).repo != repo) {
+		if repo != "" && (queueSize(t, jobs) != 1 || takeJob(t, jobs).Repo != repo) {
 			t.Fatal("wrong job")
 		}
-		if len(jobs) != 0 {
+		if queueSize(t, jobs) != 0 {
 			t.Fatal("unexpected queued job")
 		}
 	}

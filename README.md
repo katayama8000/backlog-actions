@@ -182,7 +182,9 @@ go run . serve demo@demo.git.backlog.com:/DEMO/app.git main demo@demo.git.backlo
 
 All URLs must use the same Backlog host and project key. Each repository must have a unique name. The branch applies to every repository. The receiver looks up the configured URL by repository name and ignores unlisted repositories. The worker records a skipped run if the selected commit has no workflow files.
 
-The server accepts only matching project, repository and branch names. It returns HTTP 202 for a queued push, 204 for ignored events, and 503 when all eight waiting slots are full. One worker verifies the current branch tip against the reported commit IDs before checkout. The queue lives in memory, so restarting loses pending work. Repeated notifications can run the same commit again. Check the server output for the final result.
+The server accepts only matching project, repository and branch names. It returns HTTP 202 for a queued push, 204 for ignored events, and 503 when all eight waiting slots are full or storage fails. One worker verifies the current branch tip against the reported commit IDs before checkout. Both `serve` and `serve-project` commit jobs to SQLite before returning 202. Use a separate persistent `RUNS_DB` for each receiver and share it only with its dashboard.
+
+On restart, the worker drains waiting jobs in order without needing a new webhook. It skips jobs outside the current repository and branch configuration or PR jobs without an API key. A job leaves the queue before verification. A crash after that point can interrupt it without automatic recovery. Repeated notifications can run the same commit again. Check the server output for the final result.
 
 ### Discover a whole project
 
