@@ -6,7 +6,7 @@ A developer pushes code to Backlog Git. Backlog Actions fetches the matching com
 
 ## What runs where
 
-The diagram shows automatic builds in `serve` mode. The webhook receiver and the worker share one Go process. The dashboard runs separately and shares the SQLite file. On native localhost, it can also run retries directly. A retry uses the saved SSH URL and checks that the original commit still belongs to the branch.
+For separate processes, see the [remote worker diagram and protocol](WORKER.md). The diagram below shows the default in-process `serve` mode. The webhook receiver and the worker share one Go process. The dashboard runs separately and shares the SQLite file. On native localhost, it can also run retries directly. A retry uses the saved SSH URL and checks that the original commit still belongs to the branch.
 
 ```mermaid
 flowchart TB
@@ -106,7 +106,7 @@ flowchart TD
 - **Skipped** — The commit was verified, but no workflow files were found or none matched the branch.
 - **Failed** — Open the run to inspect the checkout error or workflow output. SQLite retains the first 1 MiB of each log.
 
-The queue holds eight waiting jobs and runs one at a time. The [worker](../internal/ci/queue.go) drains waiting jobs on startup and removes each job before verification. Interrupted builds are not replayed. Repeated notifications can trigger repeated builds.
+In local mode the queue holds eight waiting jobs and runs one at a time. The [worker](../internal/ci/queue.go) drains waiting jobs on startup and removes each job before verification. Interrupted builds are not replayed. Repeated notifications can trigger repeated builds.
 
 ## Read the code
 

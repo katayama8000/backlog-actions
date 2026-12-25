@@ -18,6 +18,7 @@ import (
 )
 
 type buildJob struct {
+	RetryID      int64 `json:",omitempty"`
 	PR           *pullRequest
 	Repo, Branch string
 	Commits      []string
@@ -51,7 +52,7 @@ func trustedBranches(branch string) []string {
 	return append([]string{branch}, strings.Split(os.Getenv("BACKLOG_EXTRA_BRANCHES"), ",")...)
 }
 
-func Serve(addr, branch string, urls []string, reload repoLoader, key string) error {
+func Serve(addr, branch string, urls []string, reload repoLoader, key, workerToken string) error {
 	project, repos, err := projectRepos(urls)
 	if err != nil {
 		return err
@@ -61,6 +62,9 @@ func Serve(addr, branch string, urls []string, reload repoLoader, key string) er
 		return errors.New("set WEBHOOK_TOKEN to 32 random bytes encoded as lowercase hex")
 	}
 	os.Unsetenv("WEBHOOK_TOKEN")
+	if workerToken != "" && (!validWorkerToken(workerToken) || workerToken == token) {
+		return errors.New("use a separate 64-character lowercase hex WORKER_TOKEN")
+	}
 	db, err := history.Open()
 	if err != nil {
 		return err
@@ -77,15 +81,29 @@ func Serve(addr, branch string, urls []string, reload repoLoader, key string) er
 	}
 	stop := make(chan struct{})
 	defer close(stop)
-	go jobs.work(stop, func(job buildJob) {
-		if !job.allowed(*current.Load(), branches, key != "") {
-			log.Printf("Skipping queued build outside current configuration: %q %q", job.Repo, job.Branch)
-			return
-		}
-		if err := build(job, key, branches); err != nil {
-			log.Printf("Build failed or skipped: %v", err)
-		}
-	})
+	if err := configureWorker(db, workerToken); err != nil {
+		listener.Close()
+		return err
+	}
+	if workerToken != "" {
+		api := &workerAPI{db: db, token: workerToken, key: key, branches: branches, repos: &current}
+		mux := http.NewServeMux()
+		mux.Handle("/worker/", api)
+		mux.Handle("/", server.Handler)
+		server.Handler = mux
+		go api.reap(stop)
+		log.Print("Remote worker mode enabled")
+	} else {
+		go jobs.work(stop, func(job buildJob) {
+			if !job.allowed(*current.Load(), branches, key != "") {
+				log.Printf("Skipping queued build outside current configuration: %q %q", job.Repo, job.Branch)
+				return
+			}
+			if err := build(job, key, branches); err != nil {
+				log.Printf("Build failed or skipped: %v", err)
+			}
+		})
+	}
 	log.Printf("Listening on %s for %s (%d repositories) %s", server.Addr, project, len(repos), branch)
 	return server.Serve(listener)
 }
@@ -148,7 +166,7 @@ func remoteHandler(project string, current *atomic.Pointer[map[string]string], b
 		}
 		job := buildJob{PR: push.pr, Repo: repo, Branch: push.branch, Commits: push.commits}
 		if err := jobs.enqueue(job); err != nil {
-			if errors.Is(err, errQueueFull) {
+			if errors.Is(err, ErrQueueFull) {
 				http.Error(w, "queue full", http.StatusServiceUnavailable)
 			} else {
 				log.Printf("Cannot queue build: %v", err)
