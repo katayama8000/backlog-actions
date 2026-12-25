@@ -21,7 +21,7 @@ Tests live next to the code they cover. Run the suite with `go test ./...`.
 
 ## Run with Docker Compose
 
-For automatic push builds on separate hosts, follow the [self-hosted Compose guide](deploy/compose/README.md). The root Compose file below starts the local demo.
+For automatic push builds on separate hosts, follow the [self-hosted Compose guide](deploy/compose/README.md). Run `make help` at the repository root for development commands and [Compose shortcuts](deploy/compose/README.md#make-shortcuts). The root Compose file below starts the local demo.
 
 Use Docker Compose v2 with Linux containers. The multi-stage build uses Go 1.27.5 with CGO for SQLite, verifies the act 0.2.99 release checksum, and runs as a non-root user on Debian trixie. It supports Linux arm64 and amd64.
 

@@ -9,6 +9,21 @@ For a trusted repository, use [server.yaml](server.yaml) on the management host 
 
 **Use only trusted code.** The worker controls its Docker host. Keep production credentials off the VM and restrict its network access. Process separation does not sandbox individual jobs. This example handles pushes to one branch. PR API integration and dashboard retries are outside this configuration.
 
+## Make shortcuts
+
+Run `make help` from the **repository root**. The following GNU Make targets wrap the Compose commands below. Use only the column for the current host.
+
+| Action | Management host | Dedicated worker VM |
+| --- | --- | --- |
+| Copy example without overwriting settings | `make server-init` | `make worker-init` |
+| Validate configuration | `make server-check` | `make worker-check` |
+| Validate, build and wait for healthy services | `make server-up` | `make worker-up` |
+| Show status | `make server-ps` | `make worker-ps` |
+| Follow logs | `make server-logs` | `make worker-logs` |
+| Stop and keep volumes | `make server-down` | `make worker-down` |
+
+After initialization, edit the corresponding file in `deploy/compose/` and complete the secret, proxy and SSH setup below before starting services. The check targets validate Compose settings only.
+
 ## 1. Management host
 
 Copy the example and set the exact Backlog Git SSH URL and trusted branch. Use absolute paths for secret files outside the checkout. The examples assume a rootful Linux Docker engine with UID 10001 mapped directly to the host. Ensure that UID is dedicated to this service. Adjust ownership for user namespaces.
