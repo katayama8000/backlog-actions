@@ -30,13 +30,13 @@ flowchart TB
 - **act** reads one workflow file per invocation and asks Docker to run the steps. The worker captures the output and exit code.
 - **[SQLite](DATABASE.md)** keeps the run history after the worker stops. The dashboard can show a saved run even when the worker is offline.
 
-> **Which mode am I running?** By default, `docker compose up --build` starts a notification logger and the dashboard. Automatic builds require [serve mode](../README.md#trigger-a-trusted-build-from-a-project-webhook). A [manual run](../README.md#run-a-trusted-backlog-git-commit-manually) starts at commit verification and bypasses the queue.
+> **Which mode am I running?** By default, `docker compose up --build` starts a notification logger and the dashboard. Automatic builds require [serve mode](BACKLOG.md#trigger-a-trusted-build-from-a-project-webhook). A [manual run](BACKLOG.md#run-a-trusted-backlog-git-commit-manually) starts at commit verification and bypasses the queue.
 
 ## Follow a push
 
 One project webhook can cover several trusted repositories. The receiver maps the repository name to an SSH URL configured at startup. In `serve-project` mode the runner loads the list from the Backlog API at startup and refreshes it when an authenticated push matches the project and branch but names an unknown repository. Only a validated API result can add an SSH URL. The fixed list in `serve` never changes. All repositories share a branch filter and a single worker.
 
-For [PR workflows](../README.md#pull-request-workflows), the same queue accepts creation and update notifications for trusted source and target branches. The worker verifies the open PR via API, resolves the source tip over Git and runs `act pull_request`. With an API key, a verified push also triggers a lookup for open PRs. The worker runs the push first, then rechecks each matching PR and its source SHA before running the PR workflow.
+For [PR workflows](WORKFLOWS.md#pull-request-workflows), the same queue accepts creation and update notifications for trusted source and target branches. The worker verifies the open PR via API, resolves the source tip over Git and runs `act pull_request`. With an API key, a verified push also triggers a lookup for open PRs. The worker runs the push first, then rechecks each matching PR and its source SHA before running the PR workflow.
 
 ```mermaid
 flowchart TD
@@ -107,6 +107,17 @@ flowchart TD
 - **Failed** — Open the run to inspect the checkout error or workflow output. SQLite retains the first 1 MiB of each log.
 
 In local mode the queue holds eight waiting jobs and runs one at a time. The [worker](../internal/ci/queue.go) drains waiting jobs on startup and removes each job before verification. Interrupted builds are not replayed. Repeated notifications can trigger repeated builds.
+
+## Project layout
+
+- `main.go` selects the command and listening address.
+- `internal/ci/` handles webhooks, the queue, commit verification and run recording.
+- `internal/executor/` checks out verified commits, filters workflow files and runs act.
+- `internal/history/` stores run status and logs in SQLite.
+- `internal/dashboard/` serves the run list and log detail page.
+- `docs/` contains the architecture diagrams and development roadmap.
+
+Tests live next to the code they cover. Run the suite with `go test ./...`.
 
 ## Read the code
 
