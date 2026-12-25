@@ -72,7 +72,7 @@ func TestPushAndSynchronize(t *testing.T) {
 		return strings.TrimSpace(string(out))
 	}
 	git("init", "-b", "develop")
-	if err := os.MkdirAll(filepath.Join(dir, workflowDir), 0700); err != nil {
+	if err := os.MkdirAll(filepath.Join(dir, ".backlog/workflows"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	const yaml = `name: Check
@@ -87,7 +87,7 @@ jobs:
           fi
           echo "verified $GITHUB_EVENT_NAME"
 `
-	if err := os.WriteFile(filepath.Join(dir, workflowDir, "ci.yml"), []byte(yaml), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, ".backlog/workflows", "ci.yml"), []byte(yaml), 0600); err != nil {
 		t.Fatal(err)
 	}
 	git("add", ".backlog")

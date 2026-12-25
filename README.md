@@ -11,7 +11,8 @@ Today, the server listens on localhost and logs Git pushes from Backlog project 
 ## Project layout
 
 - `main.go` selects the command and listening address.
-- `internal/ci/` handles webhooks, Git checkout and workflow execution.
+- `internal/ci/` handles webhooks, the queue, commit verification and run recording.
+- `internal/executor/` checks out verified commits, filters workflow files and runs act.
 - `internal/history/` stores run status and logs in SQLite.
 - `internal/dashboard/` serves the run list and log detail page.
 - `docs/` contains the architecture diagrams and development roadmap.
@@ -99,10 +100,10 @@ Use full commit IDs in the notification. The server logs the current branch tip 
 Install Git, Docker and act (tested with 0.2.99). With a Docker engine running, try the integration test:
 
 ```sh
-TEST_ACT=1 go test ./internal/ci -count=1 -v -run '^TestVerifiedTip$'
+TEST_ACT=1 go test -p 1 ./internal/ci ./internal/executor -count=1 -v -run '^(TestVerifiedTip|TestMultipleWorkflows)$'
 ```
 
-The test uses temporary repositories, simulates a push, and runs a greeting and an intentional failure. The first run downloads the Node image. For OrbStack, set `DOCKER_HOST="unix://$HOME/.orbstack/run/docker.sock"` if needed.
+These tests use temporary repositories, simulate a push, and run a greeting and an intentional failure. The first run downloads the Node image. For OrbStack, set `DOCKER_HOST="unix://$HOME/.orbstack/run/docker.sock"` if needed.
 
 To run workflows in the server, add `RUN_ACT=1` to the local repository command above. Commit this file as `.backlog/workflows/ci.yml` in the trusted test repository:
 

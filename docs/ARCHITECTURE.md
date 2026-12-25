@@ -117,8 +117,10 @@ Start at [main.go](../main.go), then follow one responsibility at a time.
 | What fields does a push contain? | [webhook.go](../internal/ci/webhook.go) |
 | Which notifications get queued? | [remote.go](../internal/ci/remote.go) |
 | Which commit gets checked out? | [git.go](../internal/ci/git.go) |
-| What connects checkout, execution and cleanup? | [run.go](../internal/ci/run.go) |
-| How does Go start act? | [workflow.go](../internal/ci/workflow.go) |
+| How are logs and status recorded? | [run.go](../internal/ci/run.go) |
+| How are workspaces created and cleaned up? | [executor.go](../internal/executor/executor.go) |
+| How are retries checked out? | [checkout.go](../internal/executor/checkout.go) |
+| How does Go start act? | [workflow.go](../internal/executor/workflow.go) |
 | Where are logs and statuses saved? | [history.go](../internal/history/history.go) |
 | How does the browser display them? | [dashboard.go](../internal/dashboard/dashboard.go) and [dashboard.html](../internal/dashboard/dashboard.html) |
 

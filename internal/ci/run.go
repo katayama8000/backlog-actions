@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"time"
 
+	"backlog-actions/internal/executor"
 	"backlog-actions/internal/history"
 )
 
@@ -81,7 +82,7 @@ func repositoryNames(repo string) (string, string, error) {
 	return project, name, nil
 }
 
-func recordedBuild(ctx context.Context, repo, label, branch, sha string, output io.Writer, pr *pullRequest) (err error) {
+func recordedBuild(ctx context.Context, repo, label, branch, sha string, output io.Writer, pr *pullRequest) error {
 	db, err := history.Open()
 	if err != nil {
 		return err
@@ -95,31 +96,27 @@ func recordedBuild(ctx context.Context, repo, label, branch, sha string, output 
 	if err != nil {
 		return err
 	}
-	return executeBuild(ctx, repo, branch, sha, output, record, checkout)
+	return executeBuild(ctx, executor.Local{}, executor.Job{Repo: repo, Branch: branch, SHA: sha}, output, record)
 }
-func executeBuild(ctx context.Context, repo, branch, sha string, output io.Writer, record *history.RunLog, clone func(context.Context, string, string, string, string) error) (err error) {
+
+// The caller owns run history and the deadline. Executors only receive the
+// verified job and a stream for its output.
+type buildExecutor interface {
+	Run(context.Context, executor.Job, io.Writer) error
+}
+
+func executeBuild(ctx context.Context, runner buildExecutor, job executor.Job, output io.Writer, record *history.RunLog) error {
 	out := io.MultiWriter(output, record)
-	defer func() {
-		status := "passed"
-		if errors.Is(err, errNoWorkflow) || errors.Is(err, errNoMatch) {
-			status = "skipped"
-			fmt.Fprintln(out, err)
-			err = nil
-		} else if err != nil {
-			status = "failed"
-			fmt.Fprintln(out, err)
-		}
-		saveErr := record.Finish(status)
-		err = errors.Join(err, saveErr)
-	}()
-	dir, err := os.MkdirTemp("", "backlog-actions-*")
-	if err != nil {
-		return err
+	job.PR = (*executor.PullRequest)(record.PR)
+	err := runner.Run(ctx, job, out)
+	status := "passed"
+	if errors.Is(err, executor.ErrNoWorkflow) || errors.Is(err, executor.ErrNoMatch) {
+		status = "skipped"
+		fmt.Fprintln(out, err)
+		err = nil
+	} else if err != nil {
+		status = "failed"
+		fmt.Fprintln(out, err)
 	}
-	defer os.RemoveAll(dir)
-	if err = clone(ctx, repo, branch, sha, dir); err != nil {
-		return fmt.Errorf("checkout: %w", err)
-	}
-	fmt.Fprintf(out, "Checked out %s\n", sha)
-	return runWorkflows(ctx, dir, branch, sha, out, record.PR)
+	return errors.Join(err, record.Finish(status))
 }

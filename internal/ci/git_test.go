@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"backlog-actions/internal/executor"
 )
 
 func TestVerifiedTip(t *testing.T) {
@@ -60,8 +62,9 @@ jobs:
 			t.Fatalf("got %q, %v; want %q", got, err, second)
 		}
 	}
+	job := executor.Job{Repo: remote, Branch: "feature/demo", SHA: second}
 	dir := t.TempDir()
-	if err := checkout(t.Context(), remote, "feature/demo", second, dir); err != nil {
+	if err := job.Checkout(t.Context(), dir); err != nil {
 		t.Fatal(err)
 	}
 	if data, err := os.ReadFile(filepath.Join(dir, "example.txt")); err != nil || string(data) != "hello" {
@@ -95,32 +98,18 @@ jobs:
 			t.Fatal("workflow did not succeed")
 		}
 	}
-	if live {
-		failing := strings.Replace(yaml, `echo "Hello Backlog Actions!"`, "exit 1", 1)
-		if err := os.WriteFile(filepath.Join(dir, ".backlog/workflows/ci.yml"), []byte(failing), 0600); err != nil {
-			t.Fatal(err)
-		}
-		logs.Reset()
-		yamlForBranch := strings.Replace(yaml, "on: push", "on:\n  push:\n    branches: [feature/demo]", 1)
-		yamlForBranch = strings.Replace(yamlForBranch, "echo ", `test "$GITHUB_REF" = "refs/heads/feature/demo" && echo `, 1)
-		if err := os.WriteFile(filepath.Join(dir, workflowDir, "second.yaml"), []byte(yamlForBranch), 0600); err != nil {
-			t.Fatal(err)
-		}
-		if err := runWorkflows(t.Context(), dir, "feature/demo", second, &logs, nil); err == nil || !strings.Contains(logs.String(), "act exit code: 1") || !strings.Contains(logs.String(), "| Hello Backlog Actions!") || !strings.Contains(logs.String(), "act exit code: 0") {
-			t.Fatal(logs.String())
-		}
-	}
 	if entries, err := os.ReadDir(tmp); err != nil || len(entries) != 0 {
 		t.Fatalf("temporary files: %v %v", entries, err)
 	}
 	commit("later push")
 
 	git("push", remote, ref)
-	if err := checkout(t.Context(), remote, "feature/demo", second, t.TempDir()); err == nil {
+	if err := job.Checkout(t.Context(), t.TempDir()); err == nil {
 		t.Fatal("unexpected checkout after branch moved")
 	}
+	job.Retry = true
 	retryDir := t.TempDir()
-	if err := checkoutRetry(t.Context(), remote, "feature/demo", second, retryDir); err != nil || git("-C", retryDir, "rev-parse", "HEAD") != second {
+	if err := job.Checkout(t.Context(), retryDir); err != nil || git("-C", retryDir, "rev-parse", "HEAD") != second {
 		t.Fatalf("retry failed: %v", err)
 	}
 	got, err := verifiedTip(t.Context(), remote, ref, []string{first, second})

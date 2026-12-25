@@ -1,4 +1,4 @@
-package ci
+package executor
 
 import (
 	"errors"
@@ -10,9 +10,9 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-var errNoMatch = errors.New("no workflows matched this event, skipping")
+var ErrNoMatch = errors.New("no workflows matched this event, skipping")
 
-func matchesEvent(file, branch string, pr *pullRequest) (bool, error) {
+func matchesEvent(file, branch string, pr *PullRequest) (bool, error) {
 	event := "push"
 	if pr != nil {
 		event = "pull_request"
