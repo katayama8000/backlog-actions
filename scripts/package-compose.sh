@@ -12,7 +12,7 @@ trap 'rm -rf "$work"' EXIT
 root="$work/backlog-actions-compose"
 dir=deploy/compose
 mkdir -p "$root/$dir" "$root/docs"
-cp Makefile "$root/"
+cp Makefile LICENSE "$root/"
 printf '%s\n' "$image" > "$root/RELEASE_IMAGE"
 cp "$dir/INSTALL.md" "$root/README.md"
 cp docs/WORKER.md "$root/docs/"
