@@ -27,7 +27,7 @@ func Retry(db *sql.DB, id int64) (int64, error) {
  SELECT r.space,r.project,r.repository,r.branch,r.sha,'running',? FROM runs r JOIN sources s ON s.run_id=r.id
  WHERE r.id=? AND r.status='failed' AND NOT EXISTS (
  SELECT 1 FROM runs active WHERE active.space=r.space AND active.project=r.project AND active.repository=r.repository AND active.branch=r.branch
- AND active.sha=r.sha AND active.status='running')
+ AND active.sha=r.sha AND active.status IN ('running','queued'))
  RETURNING id,space,project,repository,branch,sha`, time.Now().UnixMilli(), id).Scan(&next, &space, &project, &name, &branch, &sha)
 	if err != nil {
 		return 0, err
@@ -52,6 +52,20 @@ func Retry(db *sql.DB, id int64) (int64, error) {
 		record.PR = &pr
 	} else if !errors.Is(err, sql.ErrNoRows) {
 		return 0, err
+	}
+	var remote bool
+	if err := tx.QueryRow("SELECT EXISTS(SELECT 1 FROM worker_state)").Scan(&remote); err != nil {
+		return 0, err
+	}
+	if remote {
+		if _, err := tx.Exec("UPDATE runs SET status='queued' WHERE id=?", next); err != nil {
+			return 0, err
+		}
+		job := buildJob{Repo: repo, Branch: branch, PR: record.PR, Commits: []string{sha}, RetryID: next}
+		if err := insertJob(tx, job); err != nil {
+			return 0, err
+		}
+		return next, tx.Commit()
 	}
 	if err = tx.Commit(); err != nil {
 		return 0, err

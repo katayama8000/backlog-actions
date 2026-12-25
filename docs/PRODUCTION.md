@@ -6,7 +6,7 @@ The [roadmap](ROADMAP.md) tracks features. This document describes failure scena
 
 ## 1. A workflow runs with too much access
 
-The [worker](../internal/executor/workflow.go) uses Docker through act. It disables the default job socket mount, but the runner itself still controls Docker. The native dashboard also starts retries directly. Moving only the webhook worker to an isolated host would leave a second execution path.
+The [worker](../internal/executor/workflow.go) uses Docker through act. It disables the default job socket mount, but the runner itself still controls Docker. In default local mode the native dashboard also starts retries directly. [Remote mode](WORKER.md) routes both through the worker. Moving only the webhook worker to an isolated host would leave a second execution path.
 
 - Run pushes and retries through the same worker boundary. Give each job a disposable environment with CPU, memory, disk and execution limits. Keep the dashboard, history database and long-lived SSH credentials outside that environment.
 - Restrict network access and third-party actions. Use a read-only checkout identity scoped to the repository. Keep credentials out of the workspace.
@@ -24,7 +24,7 @@ The webhook token is in the URL. It can leak through access logs. Matching the c
 
 ## 3. An accepted build disappears or runs twice
 
-[Serve mode](../internal/ci/remote.go) returns HTTP 202 after committing to an eight-slot SQLite queue. Waiting jobs survive restart. A crash after dequeue can still lose work. A later push can advance the branch before verification. Repeated deliveries can trigger duplicate builds. A crash after checkout starts can leave a run marked running indefinitely.
+[Serve mode](../internal/ci/remote.go) returns HTTP 202 after committing to an eight-slot SQLite queue. Waiting jobs survive restart. A crash after dequeue can still lose work. A later push can advance the branch before verification. Repeated deliveries can trigger duplicate builds. In local mode a crash during execution can leave a run marked running indefinitely. In remote mode expiry marks it failed without replay.
 
 - Decide whether every push or only the latest branch tip should run. Record the delivery and intended revision durably before acknowledging it. Make intentional retries distinct from duplicate deliveries.
 - Recover abandoned jobs using worker leases. Bound retries and show why a build was skipped, interrupted or rejected. Limit each project's share of worker capacity.
@@ -39,7 +39,7 @@ The current command runs a push workflow using a slim Node image for `ubuntu-lat
 
 ## 5. Logs leak secrets or storage fills up
 
-[SQLite](DATABASE.md) stores the first MiB of each log in plaintext plus a limit marker. A per-run cap still allows unlimited total growth. Backups contain the same sensitive data. The dashboard and worker share a local file.
+[SQLite](DATABASE.md) stores the first MiB of each log in plaintext plus a limit marker. A per-run cap still allows unlimited total growth. Backups contain the same sensitive data. The dashboard and receiver share a local file.
 
 - Redact secrets before writing logs. Set retention and deletion rules for live data and backups. Monitor disk usage, queue age, stuck runs and worker failures.
 - Measure concurrent writes and dashboard latency at the expected load before changing databases. Document who handles incidents and how to stop new jobs, revoke access and restore service.

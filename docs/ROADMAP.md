@@ -2,14 +2,15 @@
 
 The next milestone is a self-hosted pilot for one customer, one trusted Backlog project and an explicit list of repositories and branches. A customer should be able to install a tagged release, push a commit, inspect the result and retry a failure without building from source. Keep production credentials, deployments and untrusted contributions out of the pilot.
 
-**Today** the default [Compose stack](../compose.yml) logs pushes. The native `serve` command runs workflows in the receiver process, and the native dashboard runs retries directly. Both execution paths need to move before customers expose the webhook. The stages below are planned work. See [production risks and release tests](PRODUCTION.md) for verification details.
+**Today** the default [Compose stack](../compose.yml) logs pushes. The optional [remote worker](WORKER.md) handles builds and retries outside the receiver. Local execution remains the default on a fresh database. The stages below are planned work. See [production risks and release tests](PRODUCTION.md) for verification details.
 
 ## 1. Separate the server and worker
 
 - [x] Store accepted webhook jobs in SQLite before returning HTTP 202 and resume waiting jobs on restart.
 - [ ] Keep the current branch-tip policy and record stale pushes as skipped. Deduplicate repeated deliveries without suppressing distinct PR events or intentional retries.
-- [ ] Have a worker on a dedicated VM claim jobs over an authenticated outbound HTTPS connection and report logs and results. Keep SQLite on the server. Use expiring leases and reject late results from previous attempts.
-- [ ] Route pushes, PR events and dashboard retries through the same queue. Keep Docker access and checkout keys off the server. Give the worker a read-only checkout identity and keep it outside job containers.
+- [x] Let a separate worker claim jobs over an authenticated outbound HTTPS connection and report logs and results. Keep SQLite on the server. Use expiring leases and reject late results from previous attempts.
+- [x] Route pushes, PR events and dashboard retries through the same queue in remote mode.
+- [ ] Verify deployment on a dedicated VM. Keep Docker access and checkout keys off the server. Give the worker a read-only checkout identity and keep it outside job containers.
 - [x] Separate execution from queue handling behind a Go interface for running a job, streaming logs and cancelling execution. Start with the existing act and Docker implementation.
 
 **Done when** a failed push can be retried at its original SHA with no Docker socket on the server. Restart the server after acceptance, stop a worker mid-run and replay a delivery. Verify each attempt reaches a visible outcome without silently duplicating work.

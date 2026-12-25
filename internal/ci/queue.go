@@ -17,15 +17,28 @@ func newBuildQueue(db *sql.DB) *buildQueue {
 	return &buildQueue{db: db, wake: make(chan struct{}, 1)}
 }
 
-var errQueueFull = errors.New("queue full")
+var ErrQueueFull = errors.New("queue full")
 
 // The capacity check and insert share a single SQLite write statement.
 func (q *buildQueue) enqueue(job buildJob) error {
+	if err := insertJob(q.db, job); err != nil {
+		return err
+	}
+	select {
+	case q.wake <- struct{}{}:
+	default:
+	}
+	return nil
+}
+
+func insertJob(db interface {
+	Exec(string, ...any) (sql.Result, error)
+}, job buildJob) error {
 	payload, err := json.Marshal(job)
 	if err != nil {
 		return err
 	}
-	result, err := q.db.Exec(`INSERT INTO jobs(payload)
+	result, err := db.Exec(`INSERT INTO jobs(payload)
  SELECT ? WHERE (SELECT count(*) FROM jobs) < 8`, string(payload))
 	if err != nil {
 		return err
@@ -35,12 +48,7 @@ func (q *buildQueue) enqueue(job buildJob) error {
 		return err
 	}
 	if n == 0 {
-		return errQueueFull
-	}
-	// Notifications can coalesce. The worker always drains SQLite before waiting.
-	select {
-	case q.wake <- struct{}{}:
-	default:
+		return ErrQueueFull
 	}
 	return nil
 }

@@ -59,6 +59,10 @@ func handler(db *sql.DB, retries bool) http.Handler {
 				return
 			}
 			next, err := ci.Retry(db, id)
+			if errors.Is(err, ci.ErrQueueFull) {
+				http.Error(w, "Build queue full", http.StatusServiceUnavailable)
+				return
+			}
 			if errors.Is(err, sql.ErrNoRows) {
 				http.Error(w, "Run unavailable or already running", 409)
 				return
@@ -127,7 +131,7 @@ func handler(db *sql.DB, retries bool) http.Handler {
 			row.Duration = (time.Duration(end.Int64-start) * time.Millisecond).Round(100 * time.Millisecond).String()
 			row.Started = time.UnixMilli(start).Local().Format("Jan 02, 2006 · 15:04:05 MST")
 			row.Output = ansi.ReplaceAllString(row.Output, "")
-			row.CanRetry = retries && row.CanRetry && row.Status == "failed"
+			row.CanRetry = retries && len(row.SHA) == 40 && row.CanRetry && row.Status == "failed"
 			row.Jobs = groupLogs(row.Output)
 			data.Runs = append(data.Runs, row)
 		}

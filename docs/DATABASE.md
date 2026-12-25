@@ -6,7 +6,9 @@ The runner and dashboard share `runs.db` in the working directory by default. Se
 
 ## Waiting jobs
 
-The standalone `jobs` table stores an integer primary key (`id`) for FIFO order and a JSON text `payload` with the SSH URL, branch, reported commits and optional PR metadata. Credentials are read from the receiver configuration. No run exists yet. The worker deletes the oldest row atomically before verification.
+The standalone `jobs` table stores an integer primary key (`id`) for FIFO order and a JSON text `payload` with the SSH URL, branch, reported commits and optional PR metadata. Credentials are read from the receiver configuration. Remote dashboard retries include a reserved run ID and appear as `queued`. Other waiting jobs have no run yet. The local worker deletes the oldest row atomically before verification.
+
+In [remote mode](WORKER.md), a singleton `worker_state` row persists the mode even when idle. Claiming a job removes its queue entry and saves the lease, expiry, run ID and payload in the same transaction. The SHA stays empty until verification for new runs. The started flag guards against duplicate starts. Completion or expiry clears the assignment and retains the mode marker.
 
 Use one receiver per database. Pause deliveries and drain the queue before backing up. Restoring a backup with queued jobs can replay those deliveries.
 

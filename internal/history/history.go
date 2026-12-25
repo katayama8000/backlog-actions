@@ -80,27 +80,36 @@ func Start(db *sql.DB, label, branch, sha, source string, pr *PullRequest) (*Run
 		return nil, err
 	}
 	defer tx.Rollback()
-	space, project, name := identity(label, source)
-	result, err := tx.Exec("INSERT INTO runs(space,project,repository,branch,sha,started,status) VALUES(?,?,?,?,?,?,'running')", space, project, name, branch, sha, time.Now().UnixMilli())
+	id, err := InsertRun(tx, label, branch, sha, source, pr)
 	if err != nil {
-		return nil, err
-	}
-	id, err := result.LastInsertId()
-	if err != nil {
-		return nil, err
-	}
-
-	if source != "" {
-		if _, err = tx.Exec("INSERT INTO sources(run_id,url) VALUES(?,?)", id, source); err != nil {
-			return nil, err
-		}
-	}
-	if err := pr.Save(tx, id); err != nil {
 		return nil, err
 	}
 	record := NewLog(db, id)
 	record.PR = pr
 	return record, tx.Commit()
+}
+
+// InsertRun lets the remote receiver reserve a run and a worker lease atomically.
+func InsertRun(tx *sql.Tx, label, branch, sha, source string, pr *PullRequest) (int64, error) {
+	space, project, name := identity(label, source)
+	result, err := tx.Exec("INSERT INTO runs(space,project,repository,branch,sha,started,status) VALUES(?,?,?,?,?,?,'running')", space, project, name, branch, sha, time.Now().UnixMilli())
+	if err != nil {
+		return 0, err
+	}
+	id, err := result.LastInsertId()
+	if err != nil {
+		return 0, err
+	}
+
+	if source != "" {
+		if _, err = tx.Exec("INSERT INTO sources(run_id,url) VALUES(?,?)", id, source); err != nil {
+			return 0, err
+		}
+	}
+	if err := pr.Save(tx, id); err != nil {
+		return 0, err
+	}
+	return id, nil
 }
 
 func (r *RunLog) Finish(status string) error {

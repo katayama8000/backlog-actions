@@ -6,7 +6,7 @@ A small Go prototype for running CI on Backlog Git. The goal is to run workflows
 
 Today, the server listens on localhost and logs Git pushes from Backlog project webhooks. The default endpoint has no authentication. Keep it local, use only trusted repositories, and leave workflow execution disabled unless testing.
 
-[Native binaries and deployment](docs/BINARIES.md) · [Architecture and push flow](docs/ARCHITECTURE.md) · [Database schema](docs/DATABASE.md) · [Roadmap](docs/ROADMAP.md) · [Production risks](docs/PRODUCTION.md)
+[Separate worker](docs/WORKER.md) · [Native binaries and deployment](docs/BINARIES.md) · [Architecture and push flow](docs/ARCHITECTURE.md) · [Database schema](docs/DATABASE.md) · [Roadmap](docs/ROADMAP.md) · [Production risks](docs/PRODUCTION.md)
 
 ## Project layout
 
@@ -250,8 +250,10 @@ Open [the dashboard](http://127.0.0.1:8081/) and select a run to browse jobs and
 
 On the native dashboard at `http://127.0.0.1:8081`, open a failed Backlog run and select **Re-run all jobs**. This creates a separate run and opens its log. Retries clone the original branch with its history and require the original SHA to remain on that branch. A matching active run blocks duplicate retries.
 
-The dashboard process needs SSH access, Git, act and Docker. Keep it private and run only trusted workflows. Compose dashboards, local demo runs and older entries without a saved SSH URL have no retry button.
+In [remote worker mode](docs/WORKER.md), retries go through the receiver’s queue. Only the worker needs checkout and Docker access.
 
-Manual runs and automatic builds record history after verifying the branch tip. Local demo requests record history only with `RUN_ACT=1`. The runner and dashboard share `runs.db` in the working directory. To change it, set `RUNS_DB` to the same absolute path in both processes.
+In the default local mode, the dashboard process needs SSH access, Git, act and Docker. Keep it private and run only trusted workflows. Compose dashboards, local demo runs and older entries without a saved SSH URL have no retry button.
+
+Remote claims reserve history before verification. In local mode, manual runs and automatic builds record history after verifying the branch tip. Local demo requests record history only with `RUN_ACT=1`. The runner and dashboard share `runs.db` in the working directory. To change it, set `RUNS_DB` to the same absolute path in both processes.
 
 Logs are stored locally in plaintext, up to 1 MiB per run. Avoid printing secrets and keep port 8081 private. Records do not expire automatically. A process killed during a run can leave it marked as running.
