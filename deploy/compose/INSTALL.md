@@ -1,5 +1,7 @@
 # Backlog Actions Compose release
 
+**Unofficial technology preview.** This independent project is not provided or supported by Nulab. Use only trusted test repositories on isolated infrastructure. Do not deploy to production.
+
 This bundle runs one trusted Backlog project's push builds on a management server and a dedicated Linux worker VM. Docker Engine, Docker Compose v2 with `--wait` support and GNU Make are sufficient to start the stacks. No source checkout or Go installation is required.
 
 1. Download `backlog-actions-compose.tar.gz` and `SHA256SUMS` from the same GitHub release. On each Linux host, verify and unpack the bundle in a new directory.

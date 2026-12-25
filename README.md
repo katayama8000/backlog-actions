@@ -2,11 +2,28 @@
 
 # backlog-actions
 
-A small Go prototype for running CI on Backlog Git. The goal is to run workflows from `.backlog/workflows/` on each push.
+**個人開発の非公式プロジェクトです。株式会社ヌーラボが提供・サポートする Backlog の公式機能ではありません。**
 
-Today, the server listens on localhost and logs Git pushes from Backlog project webhooks. The default endpoint has no authentication. Keep it local, use only trusted repositories, and leave workflow execution disabled unless testing.
+Backlog Git への push をきっかけに、自分の環境でテストを実行し、結果とログをブラウザで確認できる CI ツールです。現在は技術プレビューです。信頼できるリポジトリを隔離した検証環境でのみお試しください。本番環境での利用は推奨していません。
+
+**Unofficial technology preview.** This independent project is not provided or supported by Nulab. It runs workflows from `.backlog/workflows/` on Backlog Git pushes using [act](https://github.com/nektos/act) and Docker. A local dashboard shows the commit, status and logs for each run. Workflow compatibility is limited to the supported subset.
+
+> [!WARNING]
+> Use a dedicated test machine and trusted code only. Workflows and dependencies can execute arbitrary commands. The worker controls its Docker host. Keep production credentials off the machine. The demo webhook and dashboard have no built-in authentication. Keep them private. Read the [production risks](docs/PRODUCTION.md) before testing.
+
+[Watch the dashboard demo](docs/images/demo.gif) · [MIT license](LICENSE)
+
+![A successful Backlog Git push with the test step expanded in the dashboard](docs/images/dashboard.png)
+
+*Demo from a real webhook run. Space, project, branch and commit identifiers have been replaced.*
 
 [Separate worker](docs/WORKER.md) · [Native binaries and deployment](docs/BINARIES.md) · [Architecture and push flow](docs/ARCHITECTURE.md) · [Database schema](docs/DATABASE.md) · [Roadmap](docs/ROADMAP.md) · [Production risks](docs/PRODUCTION.md)
+
+## Where to start
+
+- [Try the local demo](#run-with-docker-compose) to receive a sample push without executing code.
+- [Run a local workflow](#run-a-local-workflow) to try Git checkout and Docker execution.
+- [Set up a separate worker](deploy/compose/README.md) to test a trusted branch on a dedicated VM.
 
 ## Project layout
 
