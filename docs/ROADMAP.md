@@ -1,6 +1,47 @@
 # Roadmap
 
-The first milestone is to run a simple workflow on a push to a trusted Backlog Git repository and see the result in the server log.
+The next milestone is a self-hosted pilot for one customer, one trusted Backlog project and an explicit list of repositories and branches. A customer should be able to install a tagged release, push a commit, inspect the result and retry a failure without building from source. Keep production credentials, deployments and untrusted contributions out of the pilot.
+
+**Today** the default [Compose stack](../compose.yml) logs pushes. The native `serve` command runs workflows in the receiver process, and the native dashboard runs retries directly. Both execution paths need to move before customers expose the webhook. The stages below are planned work. See [production risks and release tests](PRODUCTION.md) for verification details.
+
+## 1. Separate the server and worker
+
+- [ ] Store accepted jobs in SQLite before returning HTTP 202. Keep the current branch-tip policy and record stale pushes as skipped. Deduplicate repeated deliveries without suppressing distinct PR events or intentional retries.
+- [ ] Have a worker on a dedicated VM claim jobs over an authenticated outbound HTTPS connection and report logs and results. Keep SQLite on the server. Use expiring leases and reject late results from previous attempts.
+- [ ] Route pushes, PR events and dashboard retries through the same queue. Keep Docker access and checkout keys off the server. Give the worker a read-only checkout identity and keep it outside job containers.
+- [ ] Separate execution from queue handling behind a Go interface for running a job, streaming logs and cancelling execution. Start with the existing act and Docker implementation.
+
+**Done when** a failed push can be retried at its original SHA with no Docker socket on the server. Restart the server after acceptance, stop a worker mid-run and replay a delivery. Verify each attempt reaches a visible outcome without silently duplicating work.
+
+## 2. Ship a repeatable Compose installation
+
+- [ ] Publish tagged images for Linux amd64 and arm64. Provide separate server and worker Compose configurations, an example environment file, startup validation, health checks and restart policies.
+- [ ] Document how to provision the dedicated VM, pair the worker, configure SSH and verified host keys, persist history and register the HTTPS project webhook. Keep the local demo separate.
+- [ ] Require dashboard authentication, restrict retries to authorized users and expose only the token-protected webhook to Backlog. Document token rotation and keep webhook URLs out of access logs.
+
+**Done when** a tester can follow the guide on clean hosts using released images, see a real push in the dashboard, retry a failure and restart the stack without losing history. Verify unauthenticated dashboard requests and invalid webhook tokens are rejected.
+
+## 3. Verify isolation before the customer pilot
+
+A dedicated worker VM separates execution from the server. Jobs on a reused VM still share infrastructure. Treat everyone who can change a permitted branch, including a PR source branch, as trusted.
+
+- [ ] Limit CPU, memory, disk and runtime. Restrict job traffic to required destinations and block access to internal services and cloud instance metadata.
+- [ ] Test with dummy credentials that jobs cannot read checkout keys, other workspaces or the Docker socket. Verify cleanup after cancellation, timeout and worker restart.
+- [ ] Redact secrets before storing logs, set retention limits and monitor disk space and stuck jobs. Document how to stop intake, revoke credentials, back up SQLite, restore and roll back an upgrade.
+- [ ] Publish tested workflow features and runner images. Run representative customer workflows, including failures and timeouts.
+
+**Done when** stages 1–3 pass on the proposed customer topology, including a restore on a clean host. Keep the pilot restricted to trusted code even after these checks pass.
+
+## After the pilot
+
+- [ ] Report results to Backlog. Comment with the commit SHA and result on the matching open PR. Skip unrelated runs and avoid duplicate comments.
+- [ ] Add scoped workflow secrets and verify access controls and masking across runs, retries and backups.
+- [ ] Before supporting untrusted code, demonstrate disposable per-job isolation. Evaluate one EC2 VM per job as a way to retain act and Docker. Compare Kubernetes Jobs with a configured sandbox runtime and network policies. Require the same isolation and cleanup tests for each backend.
+- [ ] Evaluate Fargate separately. The current executor needs a Docker daemon, and [Fargate restricts privileged containers](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-security-considerations.html). Prototype workflow execution without a local Docker daemon before committing to support.
+
+Neither AWS nor Kubernetes is required for the pilot. Additional backends are candidates, not supported deployment options.
+
+## Completed prototype milestones
 
 - [x] **1. Receive a webhook.** Accept a simulated Backlog project webhook at `POST /webhook` and log Git pushes.
 - [x] **2a. Read push notifications.** Log the project, repository, branch, and reported commit SHAs. Skip branch deletions and tags.
@@ -13,21 +54,10 @@ The first milestone is to run a simple workflow on a push to a trusted Backlog G
 - [x] **3e. Discover project repositories.** Preview SSH URLs with `discover` or load them at startup with `serve-project`.
 - [x] **3f. Discover new repositories on push.** Refresh the project list on a cache miss and queue the triggering push if the repository is confirmed.
 - [x] **4a. Run a trusted workflow locally.** Use [act](https://github.com/nektos/act) with Docker to execute `.backlog/workflows/ci.yml`. Start with a single `echo` step. Capture the logs and exit code.
-
-- [ ] **4b. Isolate the runner** before accepting external triggers.
 - [x] **4c. Run multiple workflow files.** Execute top-level YAML files in order and combine the results in one run.
-
 - [x] **4d. Filter workflows by branch.** Apply push branch filters within the trusted branch list.
-
 - [x] **4e. Handle PR creation and edits.** Test the source tip with `act pull_request`. Verified with mock notifications and Docker.
 - [x] **4f. Synchronize PR checks.** Match verified Git pushes to open PRs and run checks on the same commit. Tested with a simulated PR and Docker.
-
-## After the first successful run
-
-- [ ] **5. Report results to Backlog.** Find the open pull request for the pushed branch and post a comment with the commit SHA and build result. Skip commenting if no pull request matches.
-
-## Web dashboard
-
 - [x] **6. Show workflow run history.** List recent runs with their status, branch, commit SHA, start time, and duration.
 - [x] **7a. Show run details and logs.** Store logs in SQLite and refresh the detail page every three seconds during a run.
 - [x] **7b. Group logs by job and step.** Add navigation for longer workflows.
