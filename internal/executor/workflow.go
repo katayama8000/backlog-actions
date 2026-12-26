@@ -96,18 +96,36 @@ func runWorkflows(ctx context.Context, dir, branch, sha string, output io.Writer
 	return errors.Join(failures...)
 }
 
+func jobRuntime() (image, network string, err error) {
+	switch os.Getenv("JOB_NETWORK") {
+	case "", "none":
+		return "node:26.15.1-trixie-slim", "none", nil
+	case "bridge":
+		return "offline.invalid/backlog-actions-tools:2", "bridge", nil
+	default:
+		return "", "", errors.New("JOB_NETWORK must be none or bridge")
+	}
+}
+
 func runFile(ctx context.Context, dir, workflow, kind, event string, output io.Writer) error {
 	if err := validateOfflineWorkflow(dir, workflow); err != nil {
 		return fmt.Errorf("%s: %w", workflow, err)
 	}
+	image, network, err := jobRuntime()
+	if err != nil {
+		return err
+	}
+	if network == "bridge" {
+		fmt.Fprintln(output, "WARNING: JOB_NETWORK=bridge enables outbound traffic. Jobs may reach internal services and cloud metadata. Enforce access restrictions on the worker host.")
+	}
 	cmd := exec.CommandContext(ctx, "act", kind, "-W", workflow, "--eventpath", event,
-		"-P", "ubuntu-latest=node:26.15.1-trixie-slim",
+		"-P", "ubuntu-latest="+image,
 		"--env-file", os.DevNull, "--secret-file", os.DevNull, "--var-file", os.DevNull, "--input-file", os.DevNull,
 		"--container-options=--cpus=2 --memory=2g --memory-swap=2g",
-		"--network=none", "--container-daemon-socket=-", "--pull=false", "--rm")
+		"--network="+network, "--container-daemon-socket=-", "--pull=false", "--rm")
 	cmd.Dir = dir
 	cmd.Stdout, cmd.Stderr = output, output
-	err := cmd.Run()
+	err = cmd.Run()
 	if cmd.ProcessState != nil {
 		fmt.Fprintf(output, "act exit code: %d\n", cmd.ProcessState.ExitCode())
 	}

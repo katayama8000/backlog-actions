@@ -11,6 +11,9 @@ For a trusted repository, use [server.yaml](server.yaml) on the management host 
 
 **Use only trusted code.** The worker controls its Docker host. Keep production credentials off the VM and restrict its network access. Process separation does not sandbox individual jobs. This example handles pushes to one branch. PR API integration and dashboard retries are outside this configuration.
 
+> [!WARNING]
+> Leave `JOB_NETWORK=none` unless you have [verified network restrictions](README.md#job-networking) on the worker. With `bridge`, any job or install script may reach internal services and cloud metadata or upload data. The application does not filter traffic. A shell variable can override the setting in `worker.env`.
+
 ## Make shortcuts
 
 Run `make help` from the **top directory**. The following GNU Make targets wrap the Compose commands below. Use only the column for the current host.
@@ -90,3 +93,17 @@ Register the HTTPS webhook in the Backlog project for Git pushes. Push a test wo
 - Each service restarts after process exit unless manually stopped. An unhealthy probe alone does not restart a container.
 - Before upgrades or token rotation, pause deliveries and drain pending and active work. Stop both stacks using their respective Compose arguments with `down`. Keep the history volume. Back up the stopped server volume, replace secrets on the appropriate hosts, then repeat the start steps. Never use `down -v` on the management host unless intentionally deleting history.
 - See [worker failure behavior](../../docs/WORKER.md#failure-behavior) for expiry and recovery. The database retains remote mode across restarts.
+
+## Job networking
+
+The worker accepts two values for `JOB_NETWORK`. The default, `none`, uses the stock Node image with loopback only. `bridge` uses Docker's default bridge and a local tools image with Node, npm, Python, pip, Go, Git and curl. Workflow files cannot select a network. The setting affects all jobs on that worker.
+
+**Before enabling bridge**, use a dedicated Docker host for trusted projects. The application does not filter destinations. A job may reach the host via its gateway, other containers, internal services and cloud metadata. It can also send data to external services.
+
+1. Configure the host and upstream firewalls for container traffic. Restrict access to the host itself, peer containers, internal networks, management services and metadata endpoints. Disable instance metadata where possible. Check both IPv4 and IPv6. Review [Docker firewall behavior](https://docs.docker.com/engine/network/packet-filtering-firewalls/) for your backend.
+2. Verify the rules from a disposable bridge container on that host. Use controlled test services for permitted and denied destinations. Confirm required registry access and verify the denied requests in firewall logs. Keep jobs offline if you cannot enforce these restrictions.
+3. From the repository or bundle root run `make runner-build` on the Docker daemon used by act. Repeat after upgrades or image cleanup. No rebuild is required when project dependencies change.
+4. Set `JOB_NETWORK=bridge` in `deploy/compose/worker.env` and run `make worker-up`. For native execution set the variable on the process running act, including local retry handlers.
+5. To revert, drain running jobs, set `JOB_NETWORK=none` and restart the worker. Running containers retain their original network.
+
+Both modes keep the job CPU and memory limits and disable the default Docker socket mount. The worker itself still needs Docker, checkout and API access.

@@ -63,7 +63,7 @@ This passed locally on OrbStack with Docker Engine 29.8.2 and act 0.2.99. It cov
 
 ## Check offline job networking
 
-Local runs, retries and remote workers use [Docker's none network](https://docs.docker.com/engine/network/drivers/none/) through act. The [offline workflow policy](WORKFLOWS.md#offline-jobs) limits what a repository can ask act to launch. Keep act and Docker configuration under operator control on a dedicated worker.
+By default, local runs, retries and remote workers use [Docker's none network](https://docs.docker.com/engine/network/drivers/none/) through act. With [bridge networking](../deploy/compose/README.md#job-networking), operators must enforce destination restrictions outside the application. The [workflow policy](WORKFLOWS.md#supported-workflows) limits what a repository can ask act to launch. Keep act and Docker configuration under operator control on a dedicated worker.
 
 On a disposable Linux Docker host or OrbStack with host networking available, use the same prerequisites as above and the Docker CLI. Point Docker and act at the same local daemon.
 

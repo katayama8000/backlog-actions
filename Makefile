@@ -9,6 +9,7 @@ COMPOSE = docker compose --env-file $(DEPLOY)/$*.env -f $(DEPLOY)/$*.yaml
 help:
 	@printf '%s\n' \
 	  $(if $(wildcard RELEASE_IMAGE),,'Local development: make build | test | vet') \
+	  'Bridge jobs: make runner-build' \
 	  'Self-hosting: make server-<action> or make worker-<action>' \
 	  '  init    Copy the example env file unless one already exists' \
 	  '  check   Validate the Compose configuration' \
@@ -47,3 +48,7 @@ $(addsuffix -logs,$(ROLES)): %-logs:
 
 $(addsuffix -down,$(ROLES)): %-down:
 	$(COMPOSE) down
+
+.PHONY: runner-build
+runner-build:
+	docker build -t offline.invalid/backlog-actions-tools:2 - < $(DEPLOY)/runner.Dockerfile

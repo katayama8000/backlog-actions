@@ -10,9 +10,23 @@ Each job container gets at most **two CPUs’ worth of execution time and 2 GiB 
 
 Parallel jobs each get their own allowance. Size the worker for their combined load plus Git, act and Docker. Disk usage and total worker memory are separate concerns. [Verify the effective limits](PRODUCTION.md#check-default-job-isolation) on your Docker host before use.
 
-## Offline jobs
+## Supported workflows
 
-Job containers have loopback only. Bring dependencies in the checkout or use tools already installed in the runner image. Registry downloads, external APIs, network databases and services on the worker host are unavailable during steps. Git checkout and Docker image acquisition still require worker access.
+By default, job containers have loopback only. Git checkout and Docker image acquisition still require worker access. With [bridge networking](../deploy/compose/README.md#job-networking) enabled, a worker provides Node, Python in a virtual environment, Go and curl. For example:
+
+```yaml
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+```
+
+Python projects can use `python -m pip install -r requirements.txt`. Go projects can use `go mod download` and `go test ./...`. For public APIs, use `curl -fsSL https://example.com/` in a run step. Network access depends on the worker infrastructure. Workflows cannot enable it themselves. The following restrictions apply in both modes.
 
 Use `runs-on: ubuntu-latest`, shell `run` steps and optionally plain `uses: actions/checkout@v4` for the local checkout. The executor rejects unsupported fields before launching the matching file, including custom containers, services, reusable workflows, action inputs and strategy matrices. Other actions and a repository-root `.actrc` are rejected. Automatic act loading of `.env`, `.secrets`, `.vars` and `.input` is disabled. Files committed to the checkout can still be read by steps. Keep secrets out of Git.
 

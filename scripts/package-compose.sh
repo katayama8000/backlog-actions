@@ -15,13 +15,14 @@ mkdir -p "$root/$dir" "$root/docs"
 cp Makefile LICENSE "$root/"
 printf '%s\n' "$image" > "$root/RELEASE_IMAGE"
 # The installation guide moves from deploy/compose to the bundle root.
-sed 's|](README.md)|](deploy/compose/README.md)|g' "$dir/INSTALL.md" > "$root/README.md"
+sed 's|](README\.md|](deploy/compose/README.md|g' "$dir/INSTALL.md" > "$root/README.md"
 cp docs/WORKER.md "$root/docs/"
 # Keep source references usable outside a Git checkout.
 source_url="https://github.com/${GITHUB_REPOSITORY:-${image#ghcr.io/}}"
 source_url="${source_url%@sha256:*}/blob/${GITHUB_SHA:-$(git rev-parse HEAD)}"
 sed -E "s@\]\(\.\./@]($source_url/@g; s@\]\(([A-Z]+\.md)@]($source_url/docs/\1@g" \
   docs/PRODUCTION.md > "$root/docs/PRODUCTION.md"
+cp "$dir/runner.Dockerfile" "$root/$dir/"
 cp "$dir"/{README.md,server.env.example,worker.env.example} "$root/$dir/"
 for role in server worker; do
   sed -e '/^    build: /d' -e "s|^    image: .*|    image: $image|" \
