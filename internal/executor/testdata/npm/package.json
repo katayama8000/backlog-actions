@@ -1,0 +1,8 @@
+{
+  "private": true,
+  "dependencies": {"is-number": "7.0.0"},
+  "scripts": {
+    "test": "node -e \"require('node:assert')(require('is-number')(42))\"",
+    "build": "node --check node_modules/is-number/index.js"
+  }
+}

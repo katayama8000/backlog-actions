@@ -90,3 +90,19 @@ Register the HTTPS webhook in the Backlog project for Git pushes. Push a test wo
 - Each service restarts after process exit unless manually stopped. An unhealthy probe alone does not restart a container.
 - Before upgrades or token rotation, pause deliveries and drain pending and active work. Stop both stacks using their respective Compose arguments with `down`. Keep the history volume. Back up the stopped server volume, replace secrets on the appropriate hosts, then repeat the start steps. Never use `down -v` on the management host unless intentionally deleting history.
 - See [worker failure behavior](../../docs/WORKER.md#failure-behavior) for expiry and recovery. The database retains remote mode across restarts.
+
+## Optional offline npm cache
+
+An operator can prepare a local job image from a reviewed npm v2 or v3 lockfile. The worker uses one cache for **all jobs on that worker**. Only use public dependencies that every job may read. Leave `JOB_NPM_CACHE_ID` empty to use the stock Node image.
+
+On the worker's Docker host, run the trusted helper from the release bundle or this repository. Use the same Docker daemon as the worker and a BuildKit builder that loads images locally. Do not run a helper supplied by the project being tested.
+
+```sh
+sh deploy/compose/npm/prepare.sh /path/to/reviewed/package-lock.json
+```
+
+Copy the printed `JOB_NPM_CACHE_ID=...` line (the lockfile SHA-256) into `deploy/compose/worker.env`, replacing the existing setting. Run `make worker-up`. For native execution, set the same variable on the process running act. Repeat on each worker after reviewing a lockfile change. Keep the image on the daemon. Clear the setting and restart the worker to revert.
+
+The preparation step needs registry access. It builds from the stock Node image, downloads only HTTPS tarballs from registry.npmjs.org without redirects, verifies their SHA-512 integrity and seeds npm without running install scripts. It does not copy the checkout, npm credentials or the lockfile into the final image. Protect the builder and review the lockfile before use. Integrity checks do not establish that a package is trustworthy.
+
+Use plain `actions/checkout@v4`, then run `npm ci`, `npm test` and `npm run build` in separate steps. `npm install` also works with a matching lockfile. Job containers remain offline, including during package install scripts. Uncached dependencies fail. Private registries, Git or file dependencies, workspace links and packages that download extra binaries at install time are outside this setup.
