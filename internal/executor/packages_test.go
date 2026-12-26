@@ -74,7 +74,7 @@ jobs:
 		t.Fatal(err)
 	}
 	var logs bytes.Buffer
-	if err := runWorkflows(ctx, dir, "main", strings.Repeat("a", 40), &logs, nil); err != nil || !strings.Contains(logs.String(), "| packages-ok") {
+	if err := runWorkflows(ctx, dir, "main", strings.Repeat("a", 40), &logs, nil); err != nil || !strings.Contains(logs.String(), "| packages-ok") || !strings.Contains(logs.String(), "WARNING: JOB_NETWORK=bridge") {
 		t.Fatalf("%v\n%s", err, logs.String())
 	}
 }

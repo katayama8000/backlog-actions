@@ -11,6 +11,9 @@ For a trusted repository, use [server.yaml](server.yaml) on the management host 
 
 **Use only trusted code.** The worker controls its Docker host. Keep production credentials off the VM and restrict its network access. Process separation does not sandbox individual jobs. This example handles pushes to one branch. PR API integration and dashboard retries are outside this configuration.
 
+> [!WARNING]
+> Leave `JOB_NETWORK=none` unless you have [verified network restrictions](README.md#job-networking) on the worker. With `bridge`, any job or install script may reach internal services and cloud metadata or upload data. The application does not filter traffic. A shell variable can override the setting in `worker.env`.
+
 ## Make shortcuts
 
 Run `make help` from the **top directory**. The following GNU Make targets wrap the Compose commands below. Use only the column for the current host.

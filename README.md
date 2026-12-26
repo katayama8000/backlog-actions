@@ -8,8 +8,10 @@ backlog-actions is a self-hosted CI tool for Backlog Git. When you push code, it
 
 > [!WARNING]
 > Use a dedicated test machine and trusted code only. Workflows and dependencies can execute arbitrary commands. The worker controls its Docker host. Keep production credentials off the machine. The demo webhook and dashboard have no built-in authentication. Keep them private. Read the [production risks](docs/PRODUCTION.md) before testing.
+>
+> **Jobs run offline by default.** With `JOB_NETWORK=bridge`, workflows and package install scripts can send data outside your network and may reach the Docker host, internal services and cloud credentials via instance metadata. Keep `none` unless you have [verified firewall rules on the worker](deploy/compose/README.md#job-networking).
 
-**Jobs run offline by default.** Enable [Docker bridge networking](deploy/compose/README.md#job-networking) only on a dedicated worker with infrastructure-level network restrictions. See [supported workflows](docs/WORKFLOWS.md#supported-workflows) before upgrading.
+See [supported workflows](docs/WORKFLOWS.md#supported-workflows) before upgrading.
 
 ## Demo
 

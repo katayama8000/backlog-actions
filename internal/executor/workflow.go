@@ -115,6 +115,9 @@ func runFile(ctx context.Context, dir, workflow, kind, event string, output io.W
 	if err != nil {
 		return err
 	}
+	if network == "bridge" {
+		fmt.Fprintln(output, "WARNING: JOB_NETWORK=bridge enables outbound traffic. Jobs may reach internal services and cloud metadata. Enforce access restrictions on the worker host.")
+	}
 	cmd := exec.CommandContext(ctx, "act", kind, "-W", workflow, "--eventpath", event,
 		"-P", "ubuntu-latest="+image,
 		"--env-file", os.DevNull, "--secret-file", os.DevNull, "--var-file", os.DevNull, "--input-file", os.DevNull,
