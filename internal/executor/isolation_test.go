@@ -43,6 +43,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Verify job limits on cgroup v2
+        run: |
+          set -eu
+          cd /sys/fs/cgroup
+          cat cpu.max memory.max memory.swap.max
+          read -r quota period < cpu.max
+          test "$quota" = "$period"
+          test "$(cat memory.max)" = 1073741824
+          test "$(cat memory.swap.max)" = 0
       - run: |
           set -eu
           IFS= read -r PROBE_ROOT < control
