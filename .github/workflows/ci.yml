@@ -57,3 +57,9 @@ jobs:
           trap 'make packages-down' EXIT
           make packages-up
           TEST_PACKAGES=1 go test -count=1 -v ./internal/executor -run '^TestPackageJobs$'
+      - name: Check public web access and denied destinations
+        shell: bash
+        run: |
+          trap 'make internet-down' EXIT
+          make internet-up
+          TEST_INTERNET=1 go test -count=1 -v ./internal/executor -run '^TestInternetJobs$'

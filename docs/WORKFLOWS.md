@@ -26,7 +26,7 @@ jobs:
       - run: npm run build
 ```
 
-Python projects can use `python -m pip install -r requirements.txt`. Go projects can use `go mod download` and `go test ./...`. Workflows cannot enable package access themselves. The following restrictions apply in both modes.
+Python projects can use `python -m pip install -r requirements.txt`. Go projects can use `go mod download` and `go test ./...`. Workflows cannot enable package access themselves. For public APIs, an administrator can enable [internet mode](../deploy/compose/README.md#optional-public-internet-access). Use `curl -fsSL https://example.com/` in a run step. The following workflow restrictions apply in all modes.
 
 Use `runs-on: ubuntu-latest`, shell `run` steps and optionally plain `uses: actions/checkout@v4` for the local checkout. The executor rejects unsupported fields before launching the matching file, including custom containers, services, reusable workflows, action inputs and strategy matrices. Other actions and a repository-root `.actrc` are rejected. Automatic act loading of `.env`, `.secrets`, `.vars` and `.input` is disabled. Files committed to the checkout can still be read by steps. Keep secrets out of Git.
 

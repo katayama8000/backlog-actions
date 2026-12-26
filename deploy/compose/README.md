@@ -101,8 +101,19 @@ make packages-up
 
 Set `JOB_NETWORK=packages` in `deploy/compose/worker.env` and run `make worker-up`. Native users set the same variable on the process running act. The tools image stays local. Rebuild it after upgrades or image cleanup. Dependency changes only require a push. No lockfile upload, per-project cache or registry token is needed.
 
-The jobs network is an internal bridge with an isolated gateway. Only the proxy also joins an outbound network. Never attach other services or replace the named network. The proxy accepts CONNECT on port 443 for registry.npmjs.org, registry.yarnpkg.com, pypi.org, files.pythonhosted.org, proxy.golang.org and sum.golang.org. It checks IPv4 addresses before connecting. There is no direct fallback for Go modules. Redirects to unlisted hosts, private registries, Git dependencies and downloads from other sites can fail.
+The jobs network is an internal bridge with an isolated gateway. Only the proxy also joins an outbound network. Never attach other services or replace the named network. In packages mode, the proxy accepts CONNECT on port 443 for registry.npmjs.org, registry.yarnpkg.com, pypi.org, files.pythonhosted.org, proxy.golang.org and sum.golang.org. It checks IPv4 addresses before connecting. There is no direct fallback for Go modules. Redirects to unlisted hosts, private registries, Git dependencies and downloads from other sites can fail.
 
 **Use trusted code only.** This is a destination filter, not a read-only mirror. TLS tunnels to allowed addresses can carry uploads. Package scripts have the same access as other job code. Concurrent jobs on this bridge may reach each other. Keep worker credentials and unrelated workloads off this network. Enforce host and cloud firewall rules independently and verify isolation on the target host.
 
 To disable, restore `JOB_NETWORK=none`, restart the worker, drain active jobs and run `make packages-down`. The package stack is separate from `make worker-down`.
+
+## Optional public internet access
+
+For trusted projects that need external APIs, choose `internet` instead of `packages`. This mode **allows data to leave the worker**. Both modes require the Docker setup described above and use separate internal networks. Keep `none` as the default for projects that need neither.
+
+1. Set `JOB_NETWORK=internet` in `deploy/compose/worker.env`. Add any publicly routed host, company and management IP ranges to `JOB_DENY_CIDRS` as comma-separated IPv4 CIDRs. Use `/32` for a single IP. For native deployments export the variables in the shell running Make and set the mode on the executor.
+2. Run `make internet-up` and then `make worker-up` from the repository or bundle root. Re-run `make internet-up` after changing the deny list. Confirm the proxy starts successfully. Drain jobs before changing modes.
+3. Run `curl -fsSL https://example.com/` in a workflow step. Clients must use the image's HTTP proxy variables. Some tools require extra proxy configuration.
+4. To disable, restore `JOB_NETWORK=none`, restart the worker and run `make internet-down`.
+
+The proxy forwards HTTP on port 80 and CONNECT tunnels on 443. It resolves IPv4 addresses, rejects the entire result if any address is private, loopback, link-local, reserved or explicitly denied, then dials a checked address. There is no direct internet route. IPv6, SSH and arbitrary outbound ports are unsupported. Public addresses used by your infrastructure are **not** identified automatically. A proxy cannot prevent uploads, isolate peers on the same bridge or protect services exposed through public endpoints. Enforce your network policy on the host too. This mode does not restrict access to a list of approved APIs.

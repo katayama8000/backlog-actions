@@ -97,13 +97,13 @@ func runWorkflows(ctx context.Context, dir, branch, sha string, output io.Writer
 }
 
 func jobRuntime() (image, network string, err error) {
-	switch os.Getenv("JOB_NETWORK") {
+	switch mode := os.Getenv("JOB_NETWORK"); mode {
 	case "", "none":
 		return "node:26.15.1-trixie-slim", "none", nil
-	case "packages":
-		return "offline.invalid/backlog-actions-tools:1", "backlog-actions-packages-v1", nil
+	case "packages", "internet":
+		return "offline.invalid/backlog-actions-tools:1", "backlog-actions-" + mode + "-v1", nil
 	default:
-		return "", "", errors.New("JOB_NETWORK must be none or packages")
+		return "", "", errors.New("JOB_NETWORK must be none, packages or internet")
 	}
 }
 

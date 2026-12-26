@@ -9,7 +9,7 @@ ENTRYPOINT ["/proxy"]
 
 FROM node:26.15.1-trixie-slim AS runner
 COPY --from=go /usr/local/go /usr/local/go
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git python3-venv \
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git python3-venv \
     && python3 -m venv /opt/python && rm -rf /var/lib/apt/lists/*
 ENV PATH="/opt/python/bin:/usr/local/go/bin:${PATH}" \
     HTTPS_PROXY=http://registry:3128 https_proxy=http://registry:3128 \

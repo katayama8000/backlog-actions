@@ -3,9 +3,7 @@ package executor
 import (
 	"bytes"
 	"context"
-
 	"os"
-
 	"path/filepath"
 	"strings"
 	"testing"
@@ -63,6 +61,43 @@ jobs:
       - run: go mod download rsc.io/quote@v1.5.2
       - run: echo packages-ok
 `
+	runNetworkJob(t, ctx, dir, workflow, "packages-ok")
+}
+
+func TestInternetJobs(t *testing.T) {
+	if os.Getenv("TEST_INTERNET") != "1" {
+		t.Skip("requires internet proxy stack and act")
+	}
+	t.Setenv("JOB_NETWORK", "internet")
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	const workflow = `name: Internet
+on: push
+jobs:
+  curl:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          set -eu
+          curl -fsSL --max-time 25 https://example.com/ | grep -q 'Example Domain'
+          python - <<'PYTHON'
+          import http.client, socket, errno
+          for host in ["127.0.0.1", "10.1.1.1", "169.254.169.254", "localhost"]:
+              for method, target in [("CONNECT",host+":443"), ("GET","http://"+host+"/")]:
+                  c = http.client.HTTPConnection("registry", 3128, timeout=5)
+                  c.request(method,target,headers={"Host":host+":443" if method=="CONNECT" else host})
+                  assert c.getresponse().status == 403
+                  c.close()
+          with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+              assert sock.connect_ex(("192.0.2.1",443)) == errno.ENETUNREACH
+          PYTHON
+          echo internet-ok
+`
+	runNetworkJob(t, ctx, t.TempDir(), workflow, "internet-ok")
+}
+
+func runNetworkJob(t *testing.T, ctx context.Context, dir, workflow, marker string) {
+	t.Helper()
 	if err := os.MkdirAll(filepath.Join(dir, workflowDir), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +105,7 @@ jobs:
 		t.Fatal(err)
 	}
 	var logs bytes.Buffer
-	if err := runWorkflows(ctx, dir, "main", strings.Repeat("a", 40), &logs, nil); err != nil || !strings.Contains(logs.String(), "| packages-ok") {
+	if err := runWorkflows(ctx, dir, "main", strings.Repeat("a", 40), &logs, nil); err != nil || !strings.Contains(logs.String(), "| "+marker) {
 		t.Fatalf("%v\n%s", err, logs.String())
 	}
 }
