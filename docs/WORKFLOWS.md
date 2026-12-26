@@ -12,7 +12,21 @@ Parallel jobs each get their own allowance. Size the worker for their combined l
 
 ## Offline jobs
 
-Job containers have loopback only. Use the [operator-prepared npm cache](../deploy/compose/README.md#optional-offline-npm-cache), bring dependencies in the checkout or use tools already installed in the runner image. Registry downloads, external APIs, network databases and services on the worker host are unavailable during steps. Git checkout and Docker image acquisition still require worker access.
+By default, job containers have loopback only. Git checkout and Docker image acquisition still require worker access. With [package downloads](../deploy/compose/README.md#optional-package-downloads) enabled, a worker provides Node, Python in a virtual environment and Go with a registry proxy. Developers use normal shell steps. For example:
+
+```yaml
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+```
+
+Python projects can use `python -m pip install -r requirements.txt`. Go projects can use `go mod download` and `go test ./...`. Workflows cannot enable package access themselves. The following restrictions apply in both modes.
 
 Use `runs-on: ubuntu-latest`, shell `run` steps and optionally plain `uses: actions/checkout@v4` for the local checkout. The executor rejects unsupported fields before launching the matching file, including custom containers, services, reusable workflows, action inputs and strategy matrices. Other actions and a repository-root `.actrc` are rejected. Automatic act loading of `.env`, `.secrets`, `.vars` and `.input` is disabled. Files committed to the checkout can still be read by steps. Keep secrets out of Git.
 

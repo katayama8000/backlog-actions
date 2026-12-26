@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 )
 
 const workflowDir = ".backlog/workflows"
@@ -97,24 +96,22 @@ func runWorkflows(ctx context.Context, dir, branch, sha string, output io.Writer
 	return errors.Join(failures...)
 }
 
-var cacheIDPattern = regexp.MustCompile("^[0-9a-f]{64}$")
-
-func jobImage() (string, error) {
-	id := os.Getenv("JOB_NPM_CACHE_ID")
-	if id == "" {
-		return "node:26.15.1-trixie-slim", nil
+func jobRuntime() (image, network string, err error) {
+	switch os.Getenv("JOB_NETWORK") {
+	case "", "none":
+		return "node:26.15.1-trixie-slim", "none", nil
+	case "packages":
+		return "offline.invalid/backlog-actions-tools:1", "backlog-actions-packages-v1", nil
+	default:
+		return "", "", errors.New("JOB_NETWORK must be none or packages")
 	}
-	if !cacheIDPattern.MatchString(id) {
-		return "", errors.New("JOB_NPM_CACHE_ID must be a lowercase SHA-256 digest")
-	}
-	return "offline.invalid/backlog-actions-npm:" + id, nil
 }
 
 func runFile(ctx context.Context, dir, workflow, kind, event string, output io.Writer) error {
 	if err := validateOfflineWorkflow(dir, workflow); err != nil {
 		return fmt.Errorf("%s: %w", workflow, err)
 	}
-	image, err := jobImage()
+	image, network, err := jobRuntime()
 	if err != nil {
 		return err
 	}
@@ -122,7 +119,7 @@ func runFile(ctx context.Context, dir, workflow, kind, event string, output io.W
 		"-P", "ubuntu-latest="+image,
 		"--env-file", os.DevNull, "--secret-file", os.DevNull, "--var-file", os.DevNull, "--input-file", os.DevNull,
 		"--container-options=--cpus=2 --memory=2g --memory-swap=2g",
-		"--network=none", "--container-daemon-socket=-", "--pull=false", "--rm")
+		"--network="+network, "--container-daemon-socket=-", "--pull=false", "--rm")
 	cmd.Dir = dir
 	cmd.Stdout, cmd.Stderr = output, output
 	err = cmd.Run()

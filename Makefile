@@ -9,6 +9,7 @@ COMPOSE = docker compose --env-file $(DEPLOY)/$*.env -f $(DEPLOY)/$*.yaml
 help:
 	@printf '%s\n' \
 	  $(if $(wildcard RELEASE_IMAGE),,'Local development: make build | test | vet') \
+	  'Optional package downloads: make packages-up | packages-down' \
 	  'Self-hosting: make server-<action> or make worker-<action>' \
 	  '  init    Copy the example env file unless one already exists' \
 	  '  check   Validate the Compose configuration' \
@@ -47,3 +48,13 @@ $(addsuffix -logs,$(ROLES)): %-logs:
 
 $(addsuffix -down,$(ROLES)): %-down:
 	$(COMPOSE) down
+
+PACKAGES := docker compose -f $(DEPLOY)/packages/compose.yaml
+
+.PHONY: packages-up packages-down
+packages-up:
+	$(PACKAGES) build registry runner
+	$(PACKAGES) up -d --wait registry
+
+packages-down:
+	$(PACKAGES) down

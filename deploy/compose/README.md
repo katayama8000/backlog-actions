@@ -91,18 +91,18 @@ Register the HTTPS webhook in the Backlog project for Git pushes. Push a test wo
 - Before upgrades or token rotation, pause deliveries and drain pending and active work. Stop both stacks using their respective Compose arguments with `down`. Keep the history volume. Back up the stopped server volume, replace secrets on the appropriate hosts, then repeat the start steps. Never use `down -v` on the management host unless intentionally deleting history.
 - See [worker failure behavior](../../docs/WORKER.md#failure-behavior) for expiry and recovery. The database retains remote mode across restarts.
 
-## Optional offline npm cache
+## Optional package downloads
 
-An operator can prepare a local job image from a reviewed npm v2 or v3 lockfile. The worker uses one cache for **all jobs on that worker**. Only use public dependencies that every job may read. Leave `JOB_NPM_CACHE_ID` empty to use the stock Node image.
-
-On the worker's Docker host, run the trusted helper from the release bundle or this repository. Use the same Docker daemon as the worker and a BuildKit builder that loads images locally. Do not run a helper supplied by the project being tested.
+Use this on a dedicated Linux worker with Docker Engine 28+ supporting isolated bridge gateways, BuildKit and Compose v2. Use a dedicated Docker daemon for a single trust domain. Leave `JOB_NETWORK=none` for offline jobs. To enable live installs for every job on this worker, run once on the same Docker daemon used by act, from the bundle or repository root:
 
 ```sh
-sh deploy/compose/npm/prepare.sh /path/to/reviewed/package-lock.json
+make packages-up
 ```
 
-Copy the printed `JOB_NPM_CACHE_ID=...` line (the lockfile SHA-256) into `deploy/compose/worker.env`, replacing the existing setting. Run `make worker-up`. For native execution, set the same variable on the process running act. Repeat on each worker after reviewing a lockfile change. Keep the image on the daemon. Clear the setting and restart the worker to revert.
+Set `JOB_NETWORK=packages` in `deploy/compose/worker.env` and run `make worker-up`. Native users set the same variable on the process running act. The tools image stays local. Rebuild it after upgrades or image cleanup. Dependency changes only require a push. No lockfile upload, per-project cache or registry token is needed.
 
-The preparation step needs registry access. It builds from the stock Node image, downloads only HTTPS tarballs from registry.npmjs.org without redirects, verifies their SHA-512 integrity and seeds npm without running install scripts. It does not copy the checkout, npm credentials or the lockfile into the final image. Protect the builder and review the lockfile before use. Integrity checks do not establish that a package is trustworthy.
+The jobs network is an internal bridge with an isolated gateway. Only the proxy also joins an outbound network. Never attach other services or replace the named network. The proxy accepts CONNECT on port 443 for registry.npmjs.org, registry.yarnpkg.com, pypi.org, files.pythonhosted.org, proxy.golang.org and sum.golang.org. It checks IPv4 addresses before connecting. There is no direct fallback for Go modules. Redirects to unlisted hosts, private registries, Git dependencies and downloads from other sites can fail.
 
-Use plain `actions/checkout@v4`, then run `npm ci`, `npm test` and `npm run build` in separate steps. `npm install` also works with a matching lockfile. Job containers remain offline, including during package install scripts. Uncached dependencies fail. Private registries, Git or file dependencies, workspace links and packages that download extra binaries at install time are outside this setup.
+**Use trusted code only.** This is a destination filter, not a read-only mirror. TLS tunnels to allowed addresses can carry uploads. Package scripts have the same access as other job code. Concurrent jobs on this bridge may reach each other. Keep worker credentials and unrelated workloads off this network. Enforce host and cloud firewall rules independently and verify isolation on the target host.
+
+To disable, restore `JOB_NETWORK=none`, restart the worker, drain active jobs and run `make packages-down`. The package stack is separate from `make worker-down`.

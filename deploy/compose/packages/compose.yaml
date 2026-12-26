@@ -1,0 +1,26 @@
+name: backlog-actions-packages
+services:
+  registry:
+    build:
+      context: .
+      target: proxy
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks:
+      jobs: {}
+      outbound: {}
+  runner:
+    profiles: [build]
+    image: offline.invalid/backlog-actions-tools:1
+    build:
+      context: .
+      target: runner
+networks:
+  jobs:
+    name: backlog-actions-packages-v1
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+  outbound: {}

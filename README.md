@@ -9,7 +9,7 @@ backlog-actions is a self-hosted CI tool for Backlog Git. When you push code, it
 > [!WARNING]
 > Use a dedicated test machine and trusted code only. Workflows and dependencies can execute arbitrary commands. The worker controls its Docker host. Keep production credentials off the machine. The demo webhook and dashboard have no built-in authentication. Keep them private. Read the [production risks](docs/PRODUCTION.md) before testing.
 
-**Jobs run offline.** Network downloads and third-party actions are unavailable. For locked public dependencies, an operator can [prepare an npm cache](deploy/compose/README.md#optional-offline-npm-cache). See [supported offline workflows](docs/WORKFLOWS.md#offline-jobs) before upgrading.
+**Jobs run offline by default.** Enable [package downloads](deploy/compose/README.md#optional-package-downloads) once per worker to use npm, pip and Go modules. See [supported workflows](docs/WORKFLOWS.md#offline-jobs) for restrictions.
 
 ## Demo
 
