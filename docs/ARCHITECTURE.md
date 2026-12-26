@@ -88,7 +88,9 @@ flowchart TD
     B -->|No| C["404 · Reject request"]
     B -->|Yes| D{"Matching branch push with commits?"}
     D -->|No| E["204 · Ignore event"]
-    D -->|Yes| F{"Saved to queue?"}
+    D -->|Yes| P{"Already accepted within 24 hours?"}
+    P -->|Yes| E
+    P -->|No| F{"Saved to queue?"}
     F -->|No| G["503 · Full or storage error"]
     F -->|Yes| H["202 · Queue one job"]
     H --> I{"Current branch tip in notification?"}
@@ -106,7 +108,7 @@ flowchart TD
 - **Skipped** — The commit was verified, but no workflow files were found or none matched the branch.
 - **Failed** — Open the run to inspect the checkout error or workflow output. SQLite retains the first 1 MiB of each log.
 
-In local mode the queue holds eight waiting jobs and runs one at a time. The [worker](../internal/ci/queue.go) drains waiting jobs on startup and removes each job before verification. Interrupted builds are not replayed. Repeated notifications can trigger repeated builds.
+In local mode the queue holds eight waiting jobs and runs one at a time. The [worker](../internal/ci/queue.go) drains waiting jobs on startup and removes each job before verification. Interrupted builds are not replayed. The receiver [deduplicates deliveries](BACKLOG.md#repeated-deliveries) for 24 hours.
 
 ## Project layout
 

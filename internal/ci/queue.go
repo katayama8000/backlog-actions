@@ -19,16 +19,45 @@ func newBuildQueue(db *sql.DB) *buildQueue {
 
 var ErrQueueFull = errors.New("queue full")
 
-// The capacity check and insert share a single SQLite write statement.
-func (q *buildQueue) enqueue(job buildJob) error {
-	if err := insertJob(q.db, job); err != nil {
-		return err
+// Claim a delivery and queue it atomically. Even a full queue can acknowledge
+// an already accepted delivery. Failed inserts leave no receipt behind.
+func (q *buildQueue) receive(job buildJob, raw []byte) (bool, error) {
+	key, err := deliveryKey(job.Repo, raw)
+	if err != nil {
+		return false, err
 	}
+	tx, err := q.db.Begin()
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback()
+	now := time.Now()
+	if _, err := tx.Exec("DELETE FROM deliveries WHERE received <= ?", now.Add(-24*time.Hour).UnixMilli()); err != nil {
+		return false, err
+	}
+	res, err := tx.Exec("INSERT INTO deliveries(key,received) VALUES(?,?) ON CONFLICT(key) DO NOTHING", key, now.UnixMilli())
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil || n == 0 {
+		return false, err
+	}
+	if err := insertJob(tx, job); err != nil {
+		return false, err
+	}
+	if err := tx.Commit(); err != nil {
+		return false, err
+	}
+	q.notify()
+	return true, nil
+}
+
+func (q *buildQueue) notify() {
 	select {
 	case q.wake <- struct{}{}:
 	default:
 	}
-	return nil
 }
 
 func insertJob(db interface {

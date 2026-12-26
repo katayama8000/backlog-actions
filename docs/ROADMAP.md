@@ -7,7 +7,8 @@ The next milestone is a self-hosted pilot for one customer, one trusted Backlog 
 ## 1. Separate the server and worker
 
 - [x] Store accepted webhook jobs in SQLite before returning HTTP 202 and resume waiting jobs on restart.
-- [ ] Keep the current branch-tip policy and record stale pushes as skipped. Deduplicate repeated deliveries without suppressing distinct PR events or intentional retries.
+- [ ] Keep the current branch-tip policy and record stale pushes as skipped.
+- [x] Deduplicate repeated deliveries for 24 hours without suppressing distinct PR events or intentional retries.
 - [x] Let a separate worker claim jobs over an authenticated outbound HTTPS connection and report logs and results. Keep SQLite on the server. Use expiring leases and reject late results from previous attempts.
 - [x] Route pushes, PR events and dashboard retries through the same queue in remote mode.
 - [ ] Verify deployment on a dedicated VM. Keep Docker access and checkout keys off the server. Give the worker a read-only checkout identity and keep it outside job containers.

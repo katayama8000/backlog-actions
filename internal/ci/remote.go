@@ -170,13 +170,18 @@ func remoteHandler(project string, current *atomic.Pointer[map[string]string], b
 			return
 		}
 		job := buildJob{PR: push.pr, Repo: repo, Branch: push.branch, Commits: push.commits}
-		if err := jobs.enqueue(job); err != nil {
+		queued, err := jobs.receive(job, push.delivery)
+		if err != nil {
 			if errors.Is(err, ErrQueueFull) {
 				http.Error(w, "queue full", http.StatusServiceUnavailable)
 			} else {
 				log.Printf("Cannot queue build: %v", err)
 				http.Error(w, "queue unavailable", http.StatusServiceUnavailable)
 			}
+			return
+		}
+		if !queued {
+			w.WriteHeader(http.StatusNoContent)
 			return
 		}
 		log.Printf("Queued %s/%s branch=%q commits=%q", project, push.repository, push.branch, push.commits)

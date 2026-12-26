@@ -35,6 +35,8 @@ func initSchema(db *sql.DB) error {
 	}
 	defer tx.Rollback()
 	_, err = tx.Exec(`CREATE TABLE IF NOT EXISTS jobs (id INTEGER PRIMARY KEY, payload TEXT NOT NULL);
+ CREATE TABLE IF NOT EXISTS deliveries (key BLOB PRIMARY KEY NOT NULL, received INTEGER NOT NULL);
+ CREATE INDEX IF NOT EXISTS deliveries_received ON deliveries(received);
  CREATE TABLE IF NOT EXISTS worker_state (
  singleton INTEGER PRIMARY KEY CHECK(singleton=1), lease TEXT, expires INTEGER,
  run_id INTEGER, payload TEXT, started INTEGER NOT NULL DEFAULT 0
