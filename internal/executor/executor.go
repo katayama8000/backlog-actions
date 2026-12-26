@@ -6,7 +6,9 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"os"
+	"path/filepath"
+
+	"backlog-actions/internal/workspace"
 )
 
 type PullRequest struct {
@@ -33,11 +35,12 @@ func (j Job) Checkout(ctx context.Context, dir string) error {
 type Local struct{}
 
 func (Local) Run(ctx context.Context, job Job, out io.Writer) error {
-	dir, err := os.MkdirTemp("", "backlog-actions-*")
+	temp, err := workspace.New()
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(dir)
+	defer temp.Close()
+	dir := filepath.Join(temp.Path, "checkout")
 	if err := job.Checkout(ctx, dir); err != nil {
 		return fmt.Errorf("checkout: %w", err)
 	}

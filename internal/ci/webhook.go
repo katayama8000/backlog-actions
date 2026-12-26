@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"backlog-actions/internal/executor"
+	"backlog-actions/internal/workspace"
 )
 
 const gitPush = 12
@@ -109,12 +110,13 @@ func HandleWebhook(w http.ResponseWriter, r *http.Request) {
 				w.WriteHeader(http.StatusNoContent)
 				return
 			}
-			dir, err := os.MkdirTemp("", "backlog-actions-*")
+			temp, err := workspace.New()
 			if err != nil {
 				http.Error(w, "cannot create workspace", http.StatusInternalServerError)
 				return
 			}
-			defer os.RemoveAll(dir)
+			defer temp.Close()
+			dir := filepath.Join(temp.Path, "checkout")
 			job := executor.Job{Repo: repo, Branch: branch, SHA: sha}
 			if err := job.Checkout(ctx, dir); err != nil {
 				log.Printf("Skipping checkout: %v", err)
