@@ -97,9 +97,13 @@ func runWorkflows(ctx context.Context, dir, branch, sha string, output io.Writer
 }
 
 func runFile(ctx context.Context, dir, workflow, kind, event string, output io.Writer) error {
+	if err := validateOfflineWorkflow(dir, workflow); err != nil {
+		return fmt.Errorf("%s: %w", workflow, err)
+	}
 	cmd := exec.CommandContext(ctx, "act", kind, "-W", workflow, "--eventpath", event,
 		"-P", "ubuntu-latest=node:26.15.1-trixie-slim",
-		"--network=bridge", "--container-daemon-socket=-", "--pull=false", "--rm")
+		"--env-file", os.DevNull, "--secret-file", os.DevNull, "--var-file", os.DevNull, "--input-file", os.DevNull,
+		"--network=none", "--container-daemon-socket=-", "--pull=false", "--rm")
 	cmd.Dir = dir
 	cmd.Stdout, cmd.Stderr = output, output
 	err := cmd.Run()

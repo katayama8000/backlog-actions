@@ -73,6 +73,17 @@ func TestJobNetwork(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(dir, workflowDir), 0700); err != nil {
 		t.Fatal(err)
 	}
+	// UDP connect asks the kernel for a route without sending a datagram.
+	const routes = `const dgram = require("node:dgram")
+for (const ip of ["10.0.0.1", "172.16.0.1", "192.168.0.1", "169.254.1.1", "192.0.2.1", "2001:db8::1", "fd00::1"]) {
+  const socket = dgram.createSocket(ip.includes(":") ? "udp6" : "udp4")
+  socket.connect(9, ip, err => {
+    if (!err) throw Error("unexpected route to " + ip)
+    socket.close()
+    if (!["ENETUNREACH", "EAFNOSUPPORT"].includes(err.code)) throw err
+    console.log("no-route", ip)
+  })
+}`
 	const workflow = `name: Network
 on: push
 jobs:
@@ -80,9 +91,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: node probe.js
+      - run: |
+          test "$(ls -A /sys/class/net)" = lo || exit 1
+          node routes.js || exit 1
+          node probe.js
 `
-	for name, data := range map[string]string{workflowDir + "/network.yml": workflow, "probe.js": client} {
+	for name, data := range map[string]string{workflowDir + "/network.yml": workflow, "probe.js": client, "routes.js": routes} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -92,6 +106,9 @@ jobs:
 		t.Fatalf("%v\n%s", err, logs.String())
 	}
 	check()
+	if strings.Count(logs.String(), "| no-route ") != 7 {
+		t.Fatalf("incomplete route checks: %s", logs.String())
+	}
 	if strings.Contains(logs.String(), "| host-reachable") {
 		t.Fatal("job reached the Docker host loopback listener")
 	}

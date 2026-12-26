@@ -1,6 +1,6 @@
 # What makes a production release difficult?
 
-**Keep this prototype on an isolated machine with trusted contributors.** A push can execute repository code, including dependencies and third-party actions. A successful demo proves that a workflow runs. It does not establish who can read its logs, what the code can reach, or what happens when the worker crashes.
+**Keep this prototype on an isolated machine with trusted contributors.** A push can execute repository code, including bundled dependencies. A successful demo proves that a workflow runs. It does not establish who can read its logs, what the code can reach, or what happens when the worker crashes.
 
 The [roadmap](ROADMAP.md) tracks features. This document describes failure scenarios and the evidence needed to release a shared service. The controls below are proposals.
 
@@ -61,9 +61,9 @@ The test runs a fixed push workflow through the executor. It reads a control fil
 
 This passed locally on OrbStack with Docker Engine 29.8.2 and act 0.2.99. It covers the default job configuration only. It does not exercise the deployed Compose worker, enforce restrictions on workflow options, test network access or verify cleanup after interruption. Repeat on the target worker VM and complete the [pilot checks](ROADMAP.md#3-verify-isolation-before-the-customer-pilot) before onboarding customers. Continue to require trusted code.
 
-## Check Docker host loopback access
+## Check offline job networking
 
-The executor passes `--network=bridge` to act for both local and remote runs. Inside a job, `127.0.0.1` refers to the job container. Workflows that depend on a service on the Docker host's loopback address need a different setup. Keep sensitive services private.
+Local runs, retries and remote workers use [Docker's none network](https://docs.docker.com/engine/network/drivers/none/) through act. The [offline workflow policy](WORKFLOWS.md#offline-jobs) limits what a repository can ask act to launch. Keep act and Docker configuration under operator control on a dedicated worker.
 
 On a disposable Linux Docker host or OrbStack with host networking available, use the same prerequisites as above and the Docker CLI. Point Docker and act at the same local daemon.
 
@@ -71,6 +71,6 @@ On a disposable Linux Docker host or OrbStack with host networking available, us
 TEST_ACT=1 go test -count=1 -v ./internal/executor -run '^TestJobNetwork$'
 ```
 
-The test starts a temporary HTTP listener on a random Docker host loopback port. A host-network control container must receive the expected random response before and after the job. The job itself must get a connection refusal.
+The test starts a temporary listener on Docker host loopback. A host-network control container must receive the expected random response before and after the job. The job must see only the loopback interface and get a connection refusal. UDP socket setup checks for routes to representative private, link-local and documentation addresses without sending datagrams. No live internal service or metadata endpoint is queried.
 
-With act 0.2.99 and Docker Engine 29.8.2 on OrbStack, the job reached the listener before the change and received a refusal with bridge networking. Bridge networking does not enforce an outbound allowlist. Access to other host addresses, internal services and cloud metadata still requires separate controls and verification.
+With act 0.2.99 and Docker Engine 29.8.2 on OrbStack, the original job reached the listener. Bridge mode separated loopback but left a network interface. Offline mode passed both the listener and route checks. Repeat on the target worker VM. Git checkout, image pulls, logs and worker API traffic remain outside the job network. Restrict the host separately with infrastructure policies, including metadata restrictions. This does not establish a sandbox for hostile code.
