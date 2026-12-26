@@ -112,7 +112,7 @@ func runFile(ctx context.Context, dir, workflow, kind, event string, output io.W
 	if err != nil {
 		return err
 	}
-	refs := map[string]string{}
+	refs := map[string]actionSource{}
 	if err := validateWorkflow(dir, workflow, network, refs); err != nil {
 		return fmt.Errorf("%s: %w", workflow, err)
 	}
@@ -129,7 +129,7 @@ func runFile(ctx context.Context, dir, workflow, kind, event string, output io.W
 		}
 		args, err = stageActions(ctx, root, refs, output)
 		if err != nil {
-			return err
+			return fmt.Errorf("%s: %w", workflow, err)
 		}
 	}
 	if network == "bridge" {

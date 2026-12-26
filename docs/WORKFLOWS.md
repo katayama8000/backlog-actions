@@ -63,6 +63,18 @@ With this single pin the full example above is rejected. Even `actions/setup-nod
 
 Only public, repository-root JavaScript actions declaring `node20` or `node24` are accepted. act uses the job image's Node runtime. Docker actions, reusable workflows, composite or nested actions, action subdirectories, GitHub tokens and GitHub-hosted caches are outside this feature. Actions that use GitHub APIs, require specific operating systems or assume hosted runner tools can fail. Tool downloads depend on network policy and available builds for the worker architecture.
 
+## Troubleshoot a blocked action
+
+Look for the workflow filename and the action reference in the run log. With an owner rule such as `actions/*`, a SHA must match a current tag exactly. Even a previously successful retry can fail if a tag moved or was deleted.
+
+| Message in the log | What to do |
+| --- | --- |
+| `no current tag` | Check the repository's tags. Use the full commit SHA of a published tag. If you need the original untagged commit, ask the worker administrator to review that exact `owner/repo@SHA` and add it to `JOB_ACTIONS`. |
+| `could not list tags` | Check the repository name and retry. If it persists, ask the administrator to check GitHub connectivity from the worker. The worker could not establish whether the commit is tagged. |
+| `is not approved` | Check the owner, repository and exact version against the worker policy. A tag does not match a rule pinned to a SHA. |
+| `worker is offline` | Use a shell step with tools available in the image, or request an approved bridge worker. |
+| `cannot download` | Confirm the repository is public and the tag or commit exists. Branch names are unsupported. |
+
 ## Multiple workflow files
 
 Place trusted push workflows directly in `.backlog/workflows/`. For example:

@@ -19,13 +19,13 @@ The worker administrator sets `JOB_ACTIONS` in `deploy/compose/worker.env`. Exte
 | --- | --- |
 | `JOB_ACTIONS=none` (default) | No external actions. Shell steps still work. |
 | `JOB_ACTIONS=owner/repo@<full SHA>` | Only the specified commit of that action. |
-| `JOB_ACTIONS=actions/*` | Supported actions owned by the GitHub account `actions`, including setup-node, setup-python and setup-go. |
-| `JOB_ACTIONS=*` | Supported actions from **any public owner**. |
+| `JOB_ACTIONS=actions/*` | Supported actions from `actions` using a published tag or a commit directly pointed to by a current tag. |
+| `JOB_ACTIONS=*` | Supported actions from **any public owner**, including untagged commits. |
 
 > [!WARNING]
 > External actions can read your source and send data out. Tags such as `@v4` can change between runs. Prefer a reviewed commit SHA. Only public JavaScript actions meeting the [workflow requirements](docs/WORKFLOWS.md#approved-javascript-actions) are supported, even with `*`.
 
-[Configure the worker](deploy/compose/README.md#optional-github-actions) · [See workflow examples](docs/WORKFLOWS.md#supported-workflows)
+[Troubleshoot a blocked action](docs/WORKFLOWS.md#troubleshoot-a-blocked-action) · [Configure the worker](deploy/compose/README.md#optional-github-actions) · [See workflow examples](docs/WORKFLOWS.md#supported-workflows)
 
 ## Demo
 

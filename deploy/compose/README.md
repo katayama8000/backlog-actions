@@ -119,11 +119,15 @@ Both modes keep the job CPU and memory limits and disable the default Docker soc
 | Example policy | Effect |
 | --- | --- |
 | `JOB_ACTIONS=actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020` | Only that commit. Use the same full SHA in the workflow. |
-| `JOB_ACTIONS=actions/*` | Trust the entire `actions` account, including future supported actions. |
+| `JOB_ACTIONS=actions/*` | Allow published tags and currently tagged commits of supported actions from `actions`. |
 | `JOB_ACTIONS=actions/*,example-org/*` | Trust both accounts. Replace the example with an owner you have reviewed. |
 | `JOB_ACTIONS=*` | Trust every public owner. Avoid on shared workers. |
 
 Use `*` or `none` alone. An empty setting also disables external actions. Lists can combine exact pins and owner rules. Any matching rule grants access, so adding a pin alongside a wildcard for the same owner does not narrow the wildcard. Use the same spelling and case in the workflow and policy. The earlier preview value `setup` has been removed. Replace it with reviewed pins or explicitly choose `actions/*` for broader access.
+
+With an owner rule such as `actions/*`, the worker checks that a requested SHA is the exact commit of a current tag in the named repository. Both lightweight and annotated tags count. Older commits in the history do not qualify on ancestry alone. Missing tags or a failed tag lookup stop execution. The worker fetches the requested SHA and verifies it before checkout.
+
+An explicit `owner/repo@SHA` approval takes precedence and can allow a reviewed untagged commit. The global `*` also permits untagged commits. Neither mode checks the tag list. A tag is evidence that the repository currently references a commit, not a signature or a security review.
 
 Wildcard rules accept simple tag names or full lowercase commit SHAs. Tags can move, including before a retry. A missing tag never falls back to a branch. Branches, subdirectories and nested or Docker actions are unsupported. The `actions/checkout` name is reserved for the local Backlog checkout.
 
