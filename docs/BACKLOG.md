@@ -35,6 +35,20 @@ All URLs must use the same Backlog host and project key. Each repository must ha
 
 The server accepts only matching project, repository and branch names. It returns HTTP 202 for a queued push, 204 for ignored events, and 503 when all eight waiting slots are full or storage fails. One worker verifies the current branch tip against the reported commit IDs before checkout. Both `serve` and `serve-project` commit jobs to SQLite before returning 202. Use a separate persistent `RUNS_DB` for each receiver and share it only with its dashboard.
 
+### Repeated deliveries
+
+For 24 hours after acceptance, the receiver returns HTTP 204 for a duplicate
+push or PR notification, even after restart or when the queue is full. It uses
+the repository, event type and positive numeric top-level `id`. Without such an
+ID it compares the entire JSON payload, ignoring whitespace and object key
+order. In that case identical events cannot be distinguished and changed
+fields can cause a new build. Use the dashboard for an intentional retry.
+
+SQLite stores a digest and acceptance time in the same transaction as the job.
+A 503 leaves the event eligible for redelivery. Expired receipts are removed
+on the next successful enqueue. This applies to `serve` and `serve-project`,
+including remote worker mode. The local demo listener has no delivery history.
+
 On restart, the worker drains waiting jobs in order without needing a new webhook. It skips jobs outside the current repository and branch configuration or PR jobs without an API key. A job leaves the queue before verification. A crash after that point can interrupt it without automatic recovery. Repeated notifications can run the same commit again. Check the server output for the final result.
 
 ### Discover a whole project

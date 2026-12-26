@@ -99,6 +99,6 @@ func TestDiscoverOnPush(t *testing.T) {
 	push("web", "main", "secret", 503, 1, "")
 	push("app", "main", "secret", 202, 1, app)
 	push("web", "main", "secret", 202, 2, web)
-	push("web", "main", "secret", 202, 2, web)
+	push("web", "main", "secret", 204, 2, "")
 	push("unknown", "main", "secret", 204, 3, "")
 }

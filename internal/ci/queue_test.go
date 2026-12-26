@@ -1,6 +1,7 @@
 package ci
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -112,8 +113,9 @@ func TestQueueCapacityAndFailure(t *testing.T) {
 	q := testQueue(t)
 	h := testHandler("DEMO", map[string]string{"app": queueRepo}, "main", "secret", q, nil, false)
 	codes := make(chan int, 16)
-	for range cap(codes) {
-		go func() { codes <- postJob(h, queuePush) }()
+	for i := range cap(codes) {
+		body := fmt.Sprintf(`{"id":%d,%s`, i+1, queuePush[1:])
+		go func() { codes <- postJob(h, body) }()
 	}
 	accepted := 0
 	for range cap(codes) {
@@ -136,4 +138,87 @@ func TestQueueCapacityAndFailure(t *testing.T) {
 	if postJob(h, queuePush) != 503 {
 		t.Fatal("accepted job without storage")
 	}
+}
+
+func TestDuplicateDelivery(t *testing.T) {
+	q := testQueue(t)
+	handler := func() http.Handler {
+		return testHandler("DEMO", map[string]string{"app": queueRepo}, "main", "secret", q, nil, true)
+	}
+	h := handler()
+	body := `{"id":9007199254740993,` + queuePush[1:]
+	codes := make(chan int, 16)
+	for range cap(codes) {
+		go func() { codes <- postJob(h, body) }()
+	}
+	accepted := 0
+	for range cap(codes) {
+		switch code := <-codes; code {
+		case 202:
+			accepted++
+		case 204:
+		default:
+			t.Fatal(code)
+		}
+	}
+	if accepted != 1 || queueSize(t, q) != 1 {
+		t.Fatal(accepted)
+	}
+	job := takeJob(t, q)
+	if err := q.db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	q = openTestQueue(t)
+	h = handler()
+	if postJob(h, strings.Replace(body, "{", `{"extra":true,`, 1)) != 204 || queueSize(t, q) != 0 {
+		t.Fatal("replayed after restart")
+	}
+	if err := q.enqueue(job); err != nil {
+		t.Fatal(err)
+	}
+	takeJob(t, q)
+	if _, err := q.db.Exec("UPDATE deliveries SET received=0"); err != nil {
+		t.Fatal(err)
+	}
+	if postJob(h, body) != 202 {
+		t.Fatal("expired receipt")
+	}
+}
+
+func TestDistinctEdits(t *testing.T) {
+	q := testQueue(t)
+	h := testHandler("DEMO", map[string]string{"app": queueRepo}, "main", "secret", q, nil, true)
+	const edit = `{"type":19,"project":{"projectKey":"DEMO"},"content":{"number":42,"branch":"main","base":"main","repository":{"name":"app"},"description":"first"}}`
+	if postJob(h, edit) != 202 || postJob(h, strings.Replace(edit, `"type":19,`, ` "type": 19, `, 1)) != 204 || postJob(h, strings.Replace(edit, "first", "second", 1)) != 202 || queueSize(t, q) != 2 {
+		t.Fatal("incorrect edit deduplication")
+	}
+}
+
+func TestDeliveryQueueFull(t *testing.T) {
+	q := testQueue(t)
+	h := testHandler("DEMO", map[string]string{"app": queueRepo}, "main", "secret", q, nil, false)
+	if postJob(h, queuePush) != 202 {
+		t.Fatal("first push")
+	}
+	for range 7 {
+		if err := q.enqueue(buildJob{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	next := strings.Replace(queuePush, "abc", "def", 1)
+	if postJob(h, queuePush) != 204 || postJob(h, next) != 503 {
+		t.Fatal("full queue")
+	}
+	takeJob(t, q)
+	if postJob(h, next) != 202 || queueSize(t, q) != 8 {
+		t.Fatal("lost redelivery")
+	}
+}
+
+func (q *buildQueue) enqueue(job buildJob) error {
+	if err := insertJob(q.db, job); err != nil {
+		return err
+	}
+	q.notify()
+	return nil
 }

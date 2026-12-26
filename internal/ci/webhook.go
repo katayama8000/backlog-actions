@@ -1,7 +1,9 @@
 package ci
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"log"
 	"net/http"
@@ -36,14 +38,16 @@ type webhookEvent struct {
 }
 
 type eventInfo struct {
+	delivery                    []byte
 	pr                          *pullRequest
 	project, repository, branch string
 	commits                     []string
 }
 
 func readEvent(w http.ResponseWriter, r *http.Request, allowPR bool) *eventInfo {
+	var raw json.RawMessage
 	var event webhookEvent
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&event); err != nil || event.Type == 0 {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&raw); err != nil || json.Unmarshal(raw, &event) != nil || event.Type == 0 {
 		http.Error(w, "invalid event", http.StatusBadRequest)
 		return nil
 	}
@@ -58,7 +62,7 @@ func readEvent(w http.ResponseWriter, r *http.Request, allowPR bool) *eventInfo 
 		if event.Type == 19 {
 			action = "edited"
 		}
-		return &eventInfo{project: event.Project.Key, repository: push.Repository.Name, branch: push.Branch, pr: &pullRequest{Number: push.Number, Base: push.Base, Action: action}}
+		return &eventInfo{delivery: raw, project: event.Project.Key, repository: push.Repository.Name, branch: push.Branch, pr: &pullRequest{Number: push.Number, Base: push.Base, Action: action}}
 	}
 	branch, isBranch := strings.CutPrefix(push.Ref, "refs/heads/")
 	if event.Type != gitPush || push.ChangeType == "delete" || !isBranch || branch == "" {
@@ -79,7 +83,29 @@ func readEvent(w http.ResponseWriter, r *http.Request, allowPR bool) *eventInfo 
 		}
 	}
 
-	return &eventInfo{nil, event.Project.Key, push.Repository.Name, branch, commits}
+	return &eventInfo{delivery: raw, project: event.Project.Key, repository: push.Repository.Name, branch: branch, commits: commits}
+}
+
+// Scope activity IDs to the repository and event type. Without an ID, include every field so
+// different edits of the same PR can still trigger separate runs.
+func deliveryKey(repo string, raw []byte) ([]byte, error) {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	var body map[string]any
+	if err := dec.Decode(&body); err != nil {
+		return nil, err
+	}
+	identity := any(body)
+	if id, ok := body["id"].(json.Number); ok {
+		if n, err := id.Int64(); err == nil && n > 0 {
+			identity = []any{body["type"], n}
+		}
+	}
+	h := sha256.New()
+	if err := json.NewEncoder(h).Encode([]any{repo, identity}); err != nil {
+		return nil, err
+	}
+	return h.Sum(nil), nil
 }
 
 func HandleWebhook(w http.ResponseWriter, r *http.Request) {
