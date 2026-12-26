@@ -22,8 +22,7 @@ source_url="https://github.com/${GITHUB_REPOSITORY:-${image#ghcr.io/}}"
 source_url="${source_url%@sha256:*}/blob/${GITHUB_SHA:-$(git rev-parse HEAD)}"
 sed -E "s@\]\(\.\./@]($source_url/@g; s@\]\(([A-Z]+\.md)@]($source_url/docs/\1@g" \
   docs/PRODUCTION.md > "$root/docs/PRODUCTION.md"
-mkdir "$root/$dir/packages"
-cp "$dir/packages"/{Dockerfile,compose.yaml,proxy.go} "$root/$dir/packages/"
+cp "$dir/runner.Dockerfile" "$root/$dir/"
 cp "$dir"/{README.md,server.env.example,worker.env.example} "$root/$dir/"
 for role in server worker; do
   sed -e '/^    build: /d' -e "s|^    image: .*|    image: $image|" \

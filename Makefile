@@ -9,7 +9,7 @@ COMPOSE = docker compose --env-file $(DEPLOY)/$*.env -f $(DEPLOY)/$*.yaml
 help:
 	@printf '%s\n' \
 	  $(if $(wildcard RELEASE_IMAGE),,'Local development: make build | test | vet') \
-	  'Job network: make packages-up | packages-down | internet-up | internet-down' \
+	  'Bridge jobs: make runner-build' \
 	  'Self-hosting: make server-<action> or make worker-<action>' \
 	  '  init    Copy the example env file unless one already exists' \
 	  '  check   Validate the Compose configuration' \
@@ -49,14 +49,6 @@ $(addsuffix -logs,$(ROLES)): %-logs:
 $(addsuffix -down,$(ROLES)): %-down:
 	$(COMPOSE) down
 
-PROXY_COMPOSE = PROXY_MODE=$(MODE) docker compose $(if $(wildcard $(DEPLOY)/worker.env),--env-file $(DEPLOY)/worker.env) -f $(DEPLOY)/packages/compose.yaml
-packages-up packages-down: MODE := packages
-internet-up internet-down: MODE := internet
-
-.PHONY: packages-up packages-down internet-up internet-down
-packages-up internet-up:
-	$(PROXY_COMPOSE) build registry runner
-	$(PROXY_COMPOSE) up -d --wait registry
-
-packages-down internet-down:
-	$(PROXY_COMPOSE) down
+.PHONY: runner-build
+runner-build:
+	docker build -t offline.invalid/backlog-actions-tools:2 - < $(DEPLOY)/runner.Dockerfile

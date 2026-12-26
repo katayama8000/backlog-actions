@@ -51,15 +51,7 @@ jobs:
         env:
           TEST_ACT: '1'
         run: go test -p 1 -count=1 -v ./internal/executor ./internal/ci
-      - name: Verify package downloads through the isolated registry proxy
-        shell: bash
+      - name: Verify downloads on the Docker bridge
         run: |
-          trap 'make packages-down' EXIT
-          make packages-up
-          TEST_PACKAGES=1 go test -count=1 -v ./internal/executor -run '^TestPackageJobs$'
-      - name: Check public web access and denied destinations
-        shell: bash
-        run: |
-          trap 'make internet-down' EXIT
-          make internet-up
-          TEST_INTERNET=1 go test -count=1 -v ./internal/executor -run '^TestInternetJobs$'
+          make runner-build
+          TEST_BRIDGE=1 go test -count=1 -v ./internal/executor -run '^TestBridgeJobs$'

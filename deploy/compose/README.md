@@ -91,29 +91,16 @@ Register the HTTPS webhook in the Backlog project for Git pushes. Push a test wo
 - Before upgrades or token rotation, pause deliveries and drain pending and active work. Stop both stacks using their respective Compose arguments with `down`. Keep the history volume. Back up the stopped server volume, replace secrets on the appropriate hosts, then repeat the start steps. Never use `down -v` on the management host unless intentionally deleting history.
 - See [worker failure behavior](../../docs/WORKER.md#failure-behavior) for expiry and recovery. The database retains remote mode across restarts.
 
-## Optional package downloads
+## Job networking
 
-Use this on a dedicated Linux worker with Docker Engine 28+ supporting isolated bridge gateways, BuildKit and Compose v2. Use a dedicated Docker daemon for a single trust domain. Leave `JOB_NETWORK=none` for offline jobs. To enable live installs for every job on this worker, run once on the same Docker daemon used by act, from the bundle or repository root:
+The worker accepts two values for `JOB_NETWORK`. The default, `none`, uses the stock Node image with loopback only. `bridge` uses Docker's default bridge and a local tools image with Node, npm, Python, pip, Go, Git and curl. Workflow files cannot select a network. The setting affects all jobs on that worker.
 
-```sh
-make packages-up
-```
+**Before enabling bridge**, use a dedicated Docker host for trusted projects. The application does not filter destinations. A job may reach the host via its gateway, other containers, internal services and cloud metadata. It can also send data to external services.
 
-Set `JOB_NETWORK=packages` in `deploy/compose/worker.env` and run `make worker-up`. Native users set the same variable on the process running act. The tools image stays local. Rebuild it after upgrades or image cleanup. Dependency changes only require a push. No lockfile upload, per-project cache or registry token is needed.
+1. Configure the host and upstream firewalls for container traffic. Restrict access to the host itself, peer containers, internal networks, management services and metadata endpoints. Disable instance metadata where possible. Check both IPv4 and IPv6. Review [Docker firewall behavior](https://docs.docker.com/engine/network/packet-filtering-firewalls/) for your backend.
+2. Verify the rules from a disposable bridge container on that host. Use controlled test services for permitted and denied destinations. Confirm required registry access and verify the denied requests in firewall logs. Keep jobs offline if you cannot enforce these restrictions.
+3. From the repository or bundle root run `make runner-build` on the Docker daemon used by act. Repeat after upgrades or image cleanup. No rebuild is required when project dependencies change.
+4. Set `JOB_NETWORK=bridge` in `deploy/compose/worker.env` and run `make worker-up`. For native execution set the variable on the process running act, including local retry handlers.
+5. To revert, drain running jobs, set `JOB_NETWORK=none` and restart the worker. Running containers retain their original network.
 
-The jobs network is an internal bridge with an isolated gateway. Only the proxy also joins an outbound network. Never attach other services or replace the named network. In packages mode, the proxy accepts CONNECT on port 443 for registry.npmjs.org, registry.yarnpkg.com, pypi.org, files.pythonhosted.org, proxy.golang.org and sum.golang.org. It checks IPv4 addresses before connecting. There is no direct fallback for Go modules. Redirects to unlisted hosts, private registries, Git dependencies and downloads from other sites can fail.
-
-**Use trusted code only.** This is a destination filter, not a read-only mirror. TLS tunnels to allowed addresses can carry uploads. Package scripts have the same access as other job code. Concurrent jobs on this bridge may reach each other. Keep worker credentials and unrelated workloads off this network. Enforce host and cloud firewall rules independently and verify isolation on the target host.
-
-To disable, restore `JOB_NETWORK=none`, restart the worker, drain active jobs and run `make packages-down`. The package stack is separate from `make worker-down`.
-
-## Optional public internet access
-
-For trusted projects that need external APIs, choose `internet` instead of `packages`. This mode **allows data to leave the worker**. Both modes require the Docker setup described above and use separate internal networks. Keep `none` as the default for projects that need neither.
-
-1. Set `JOB_NETWORK=internet` in `deploy/compose/worker.env`. Add any publicly routed host, company and management IP ranges to `JOB_DENY_CIDRS` as comma-separated IPv4 CIDRs. Use `/32` for a single IP. For native deployments export the variables in the shell running Make and set the mode on the executor.
-2. Run `make internet-up` and then `make worker-up` from the repository or bundle root. Re-run `make internet-up` after changing the deny list. Confirm the proxy starts successfully. Drain jobs before changing modes.
-3. Run `curl -fsSL https://example.com/` in a workflow step. Clients must use the image's HTTP proxy variables. Some tools require extra proxy configuration.
-4. To disable, restore `JOB_NETWORK=none`, restart the worker and run `make internet-down`.
-
-The proxy forwards HTTP on port 80 and CONNECT tunnels on 443. It resolves IPv4 addresses, rejects the entire result if any address is private, loopback, link-local, reserved or explicitly denied, then dials a checked address. There is no direct internet route. IPv6, SSH and arbitrary outbound ports are unsupported. Public addresses used by your infrastructure are **not** identified automatically. A proxy cannot prevent uploads, isolate peers on the same bridge or protect services exposed through public endpoints. Enforce your network policy on the host too. This mode does not restrict access to a list of approved APIs.
+Both modes keep the job CPU and memory limits and disable the default Docker socket mount. The worker itself still needs Docker, checkout and API access.
