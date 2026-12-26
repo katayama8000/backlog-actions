@@ -99,7 +99,7 @@ func runWorkflows(ctx context.Context, dir, branch, sha string, output io.Writer
 func runFile(ctx context.Context, dir, workflow, kind, event string, output io.Writer) error {
 	cmd := exec.CommandContext(ctx, "act", kind, "-W", workflow, "--eventpath", event,
 		"-P", "ubuntu-latest=node:26.15.1-trixie-slim",
-		"--container-daemon-socket=-", "--pull=false", "--rm")
+		"--network=bridge", "--container-daemon-socket=-", "--pull=false", "--rm")
 	cmd.Dir = dir
 	cmd.Stdout, cmd.Stderr = output, output
 	err := cmd.Run()

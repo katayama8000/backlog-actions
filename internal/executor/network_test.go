@@ -14,8 +14,6 @@ import (
 	"time"
 )
 
-// TestJobNetwork characterizes the local Docker backend. Set REQUIRE_JOB_ISOLATION=1
-// to reject a reachable host loopback service on a candidate worker.
 func TestJobNetwork(t *testing.T) {
 	if os.Getenv("TEST_ACT") != "1" {
 		t.Skip("requires act and Docker")
@@ -89,29 +87,15 @@ jobs:
 			t.Fatal(err)
 		}
 	}
-	for _, network := range []string{"default", "bridge"} {
-		t.Run(network, func(t *testing.T) {
-			if network == "bridge" {
-				if err := os.WriteFile(filepath.Join(home, ".actrc"), []byte("--network bridge\n"), 0600); err != nil {
-					t.Fatal(err)
-				}
-			}
-			var logs bytes.Buffer
-			if err := runWorkflows(ctx, dir, "main", strings.Repeat("a", 40), &logs, nil); err != nil {
-				t.Fatalf("%v\n%s", err, logs.String())
-			}
-			check()
-			switch {
-			case strings.Contains(logs.String(), "| host-reachable"):
-				t.Log("Job reached the Docker host loopback listener")
-				if network == "bridge" || os.Getenv("REQUIRE_JOB_ISOLATION") == "1" {
-					t.Fatal("host loopback must be isolated")
-				}
-			case strings.Contains(logs.String(), "| host-refused"):
-				t.Log("Job connection to the Docker host loopback listener was refused")
-			default:
-				t.Fatal("missing probe result")
-			}
-		})
+	var logs bytes.Buffer
+	if err := runWorkflows(ctx, dir, "main", strings.Repeat("a", 40), &logs, nil); err != nil {
+		t.Fatalf("%v\n%s", err, logs.String())
+	}
+	check()
+	if strings.Contains(logs.String(), "| host-reachable") {
+		t.Fatal("job reached the Docker host loopback listener")
+	}
+	if !strings.Contains(logs.String(), "| host-refused") {
+		t.Fatalf("missing connection refusal: %s", logs.String())
 	}
 }

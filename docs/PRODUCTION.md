@@ -63,14 +63,14 @@ This passed locally on OrbStack with Docker Engine 29.8.2 and act 0.2.99. It cov
 
 ## Check Docker host loopback access
 
-**The default job reached a service bound to the Docker host's 127.0.0.1 on OrbStack.** Do not rely on a loopback bind alone to protect services from jobs. The Docker host here is the Linux environment running Docker, which can differ from the desktop OS.
+The executor passes `--network=bridge` to act for both local and remote runs. Inside a job, `127.0.0.1` refers to the job container. Workflows that depend on a service on the Docker host's loopback address need a different setup. Keep sensitive services private.
 
-On a disposable Linux Docker host or OrbStack with host networking available, use the same prerequisites as above and the Docker CLI. Point Docker and act at the same local daemon. Run the strict check before considering a worker for a pilot.
+On a disposable Linux Docker host or OrbStack with host networking available, use the same prerequisites as above and the Docker CLI. Point Docker and act at the same local daemon.
 
 ```sh
-TEST_ACT=1 REQUIRE_JOB_ISOLATION=1 go test -count=1 -v ./internal/executor -run '^TestJobNetwork$'
+TEST_ACT=1 go test -count=1 -v ./internal/executor -run '^TestJobNetwork$'
 ```
 
-The test starts a temporary HTTP listener on a random loopback port and verifies a random response from a host-network control container before and after each job. It compares the default executor with a temporary act configuration using `--network bridge`. Without REQUIRE_JOB_ISOLATION=1 the default subtest reports connectivity for diagnosis and can pass even when reachable. The bridge subtest always requires a refused connection.
+The test starts a temporary HTTP listener on a random Docker host loopback port. A host-network control container must receive the expected random response before and after the job. The job itself must get a connection refusal.
 
-With act 0.2.99 and Docker Engine 29.8.2 the strict default check failed and the bridge check passed. The comparison does not change the deployed executor. Bridge networking separates loopback addresses but does not enforce an outbound allowlist. This test makes no requests to internal services or cloud metadata and establishes no protection for those destinations.
+With act 0.2.99 and Docker Engine 29.8.2 on OrbStack, the job reached the listener before the change and received a refusal with bridge networking. Bridge networking does not enforce an outbound allowlist. Access to other host addresses, internal services and cloud metadata still requires separate controls and verification.
