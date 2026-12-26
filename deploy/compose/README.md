@@ -132,3 +132,26 @@ An explicit `owner/repo@SHA` approval takes precedence and can allow a reviewed 
 Wildcard rules accept simple tag names or full lowercase commit SHAs. Tags can move, including before a retry. A missing tag never falls back to a branch. Branches, subdirectories and nested or Docker actions are unsupported. The `actions/checkout` name is reserved for the local Backlog checkout.
 
 The worker fetches each referenced commit from GitHub over HTTPS into temporary storage for the workflow, checks the JavaScript metadata and passes the local copy to act. This fetch runs on the worker outside the job network. The job itself downloads tools through the bridge. Account for both paths in firewall rules. Workflow logs record the selected commit. No private GitHub credentials are required.
+
+## Cleanup and log retention
+
+The server keeps logs indefinitely by default. To keep 30 days of output, back up
+SQLite first, set `LOG_RETENTION_DAYS=30` in `server.env`, then run `make server-up`.
+Use a whole number from 1 to 36500, or 0 to disable expiration.
+
+At startup and hourly, the server replaces older completed runs' log text with
+`[Log expired by retention policy]`. This applies to existing logs immediately.
+Run history, results and retry information remain. Disabling expiration cannot
+restore removed text. SQLite can reuse space without shrinking the database file.
+Manage backup retention and disk alerts separately.
+
+Checkouts, event files and downloaded Actions are removed after execution.
+Use a local temporary filesystem with file locking. When allocating a workspace,
+the process also checks its private temporary directory for abandoned workspaces.
+Only marked, unlocked workspaces older than one hour qualify. Older releases'
+unmarked files are left alone.
+
+On cancellation the worker gives act up to ten seconds to clean up. A hard
+shutdown can still leave Docker resources behind. Operators should monitor
+disk usage and review leftover containers, volumes and cached images on the
+worker host. The application never runs a system-wide Docker prune.

@@ -9,6 +9,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"time"
+
+	"backlog-actions/internal/workspace"
 )
 
 const workflowDir = ".backlog/workflows"
@@ -50,11 +53,16 @@ func runWorkflows(ctx context.Context, dir, branch, sha string, output io.Writer
 	if err != nil {
 		return err
 	}
-	event, err := os.CreateTemp("", "backlog-push-*.json")
+	temp, err := workspace.New()
 	if err != nil {
 		return err
 	}
-	defer os.Remove(event.Name())
+	defer temp.Close()
+	event, err := os.CreateTemp(temp.Path, "backlog-push-*.json")
+	if err != nil {
+		return err
+	}
+
 	kind := "push"
 	payload := map[string]any{"ref": "refs/heads/" + branch, "after": sha}
 	if pr != nil {
@@ -118,11 +126,11 @@ func runFile(ctx context.Context, dir, workflow, kind, event string, output io.W
 	}
 	var args []string
 	if len(refs) > 0 {
-		root, err := os.MkdirTemp("", "backlog-actions-refs-")
+		root, err := os.MkdirTemp(filepath.Dir(event), "actions-")
 		if err != nil {
 			return err
 		}
-		defer os.RemoveAll(root)
+		defer workspace.Remove(root)
 		root, err = filepath.EvalSymlinks(root)
 		if err != nil {
 			return err
@@ -145,6 +153,9 @@ func runFile(ctx context.Context, dir, workflow, kind, event string, output io.W
 		cmd.Args = append(cmd.Args, "--no-cache-server")
 		cmd.Env = append(os.Environ(), "GITHUB_TOKEN=", "GH_TOKEN=")
 	}
+	// Give act a chance to remove its containers on cancellation.
+	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
+	cmd.WaitDelay = 10 * time.Second
 	cmd.Dir = dir
 	cmd.Stdout, cmd.Stderr = output, output
 	err = cmd.Run()

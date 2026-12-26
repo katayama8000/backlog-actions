@@ -6,6 +6,7 @@ services:
     restart: unless-stopped
     command: ["serve", "${BACKLOG_SSH_URL:?Set BACKLOG_SSH_URL}", "${BACKLOG_BRANCH:?Set BACKLOG_BRANCH}"]
     environment:
+      LOG_RETENTION_DAYS: ${LOG_RETENTION_DAYS:-0}
       WEBHOOK_TOKEN_FILE: /run/secrets/webhook_token
       WORKER_TOKEN_FILE: /run/secrets/worker_token
     secrets: [webhook_token, worker_token]

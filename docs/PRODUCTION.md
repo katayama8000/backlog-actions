@@ -41,7 +41,7 @@ Offline jobs use a slim Node image for `ubuntu-latest`. Bridge jobs use an Ubunt
 
 [SQLite](DATABASE.md) stores the first MiB of each log in plaintext plus a limit marker. A per-run cap still allows unlimited total growth. Backups contain the same sensitive data. The dashboard and receiver share a local file.
 
-- Redact secrets before writing logs. Set retention and deletion rules for live data and backups. Monitor disk usage, queue age, stuck runs and worker failures.
+- Redact secrets before writing logs. Configure [log retention](../deploy/compose/README.md#cleanup-and-log-retention) and set separate deletion rules for backups. Monitor disk usage, queue age, stuck runs and worker failures.
 - Measure concurrent writes and dashboard latency at the expected load before changing databases. Document who handles incidents and how to stop new jobs, revoke access and restore service.
 - **Release test** — Check that a dummy secret stays out of stored output. Simulate low disk space, restore a backup on a clean host and rehearse a rollback after a schema change.
 

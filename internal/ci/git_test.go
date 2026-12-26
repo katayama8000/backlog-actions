@@ -98,7 +98,11 @@ jobs:
 			t.Fatal("workflow did not succeed")
 		}
 	}
-	if entries, err := os.ReadDir(tmp); err != nil || len(entries) != 0 {
+	entries, err := os.ReadDir(tmp)
+	if err != nil || len(entries) != 1 || !entries[0].IsDir() || !strings.HasPrefix(entries[0].Name(), "backlog-actions-v1-") {
+		t.Fatalf("unexpected temp entries: %v %v", entries, err)
+	}
+	if entries, err := os.ReadDir(filepath.Join(tmp, entries[0].Name())); err != nil || len(entries) != 0 {
 		t.Fatalf("temporary files: %v %v", entries, err)
 	}
 	commit("later push")

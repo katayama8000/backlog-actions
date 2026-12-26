@@ -63,6 +63,10 @@ func Serve(addr, branch string, urls []string, reload repoLoader, key, workerTok
 	if workerToken != "" && (!validWorkerToken(workerToken) || workerToken == token) {
 		return errors.New("use a separate 64-character lowercase hex WORKER_TOKEN")
 	}
+	days, err := history.RetentionDays(os.Getenv("LOG_RETENTION_DAYS"))
+	if err != nil {
+		return err
+	}
 	db, err := history.Open()
 	if err != nil {
 		return err
@@ -101,6 +105,9 @@ func Serve(addr, branch string, urls []string, reload repoLoader, key, workerTok
 				log.Printf("Build failed or skipped: %v", err)
 			}
 		})
+	}
+	if days > 0 {
+		go history.MaintainLogs(db, days, stop)
 	}
 	log.Printf("Listening on %s for %s (%d repositories) %s", server.Addr, project, len(repos), branch)
 	return server.Serve(listener)
