@@ -1,0 +1,53 @@
+name: Pull request CI
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Go and Docker checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Check Go formatting
+        shell: bash
+        run: |
+          files=$(git ls-files -z -- '*.go' | xargs -0 gofmt -l)
+          if [[ -n "$files" ]]; then
+            printf 'Run gofmt on these files:\n%s\n' "$files"
+            exit 1
+          fi
+      - name: Vet
+        run: go vet ./...
+      - name: Unit tests
+        run: go test ./...
+      - name: Race detector
+        run: go test -race ./...
+      - name: Build
+        run: go build -trimpath -o "$RUNNER_TEMP/backlog-actions" .
+      - name: Prepare act and the job image
+        shell: bash
+        run: |
+          curl -fsSL --retry 3 https://github.com/nektos/act/releases/download/v0.2.99/act_Linux_x86_64.tar.gz -o "$RUNNER_TEMP/act.tar.gz"
+          echo "244abf6b011257ae959be907d618a8243863991020190c9107e151b545e32cdd  $RUNNER_TEMP/act.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/act.tar.gz" -C "$RUNNER_TEMP" act
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+          docker pull node:26.15.1-trixie-slim
+      - name: Docker integration and isolation tests
+        env:
+          TEST_ACT: '1'
+        run: go test -p 1 -count=1 -v ./internal/executor ./internal/ci
