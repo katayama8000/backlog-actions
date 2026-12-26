@@ -57,7 +57,7 @@ On a disposable test host with Go, act and Docker, run the following from the re
 TEST_ACT=1 go test -count=1 -v ./internal/executor -run '^TestJobIsolation$'
 ```
 
-The test runs a fixed push workflow through the executor. It reads a control file from checkout and checks that a dummy SSH key, a worker token file, a sibling workspace marker and common Docker sockets are absent at the tested paths. It also checks that worker token variables, SSH_AUTH_SOCK and DOCKER_HOST are empty inside the job.
+The test runs a fixed push workflow through the executor. It requires a Docker host with cgroup v2 and swap accounting. Inside the job it checks that the CPU quota equals twice the period, the memory ceiling is 2,147,483,648 bytes and the swap allowance is zero. It reads a control file from checkout and checks that a dummy SSH key, a worker token file, a sibling workspace marker and common Docker sockets are absent at the tested paths. It also checks that worker token variables, SSH_AUTH_SOCK and DOCKER_HOST are empty inside the job.
 
 This passed locally on OrbStack with Docker Engine 29.8.2 and act 0.2.99. It covers the default job configuration only. It does not exercise the deployed Compose worker, enforce restrictions on workflow options, test network access or verify cleanup after interruption. Repeat on the target worker VM and complete the [pilot checks](ROADMAP.md#3-verify-isolation-before-the-customer-pilot) before onboarding customers. Continue to require trusted code.
 

@@ -4,6 +4,12 @@
 
 Start with a [local workflow](LOCAL.md#run-a-local-workflow). For automatic builds, [configure a project webhook](BACKLOG.md#trigger-a-trusted-build-from-a-project-webhook) and set `WEBHOOK_TOKEN` before using the examples below. Run commands from the repository root.
 
+## Job limits
+
+Each job container gets at most **two CPUs’ worth of execution time and 2 GiB of memory**, with swap disabled. CPU-heavy steps can take longer and the kernel may kill processes that exceed the memory limit. These limits are fixed by the executor for local runs, remote workers and retries. Workflows cannot raise them.
+
+Parallel jobs each get their own allowance. Size the worker for their combined load plus Git, act and Docker. Disk usage and total worker memory are separate concerns. [Verify the effective limits](PRODUCTION.md#check-default-job-isolation) on your Docker host before use.
+
 ## Offline jobs
 
 Job containers have loopback only. Bring dependencies in the checkout or use tools already installed in the runner image. Registry downloads, external APIs, network databases and services on the worker host are unavailable during steps. Git checkout and Docker image acquisition still require worker access.
