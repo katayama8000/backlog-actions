@@ -6,7 +6,7 @@ Start with a [local workflow](LOCAL.md#run-a-local-workflow). For automatic buil
 
 ## Job limits
 
-Each job container gets at most **one CPU worth of execution time and 1 GiB of memory**, with swap disabled. CPU-heavy steps can take longer and the kernel may kill processes that exceed the memory limit. These limits are fixed by the executor for local runs, remote workers and retries. Workflows cannot raise them.
+Each job container gets at most **two CPUs’ worth of execution time and 2 GiB of memory**, with swap disabled. CPU-heavy steps can take longer and the kernel may kill processes that exceed the memory limit. These limits are fixed by the executor for local runs, remote workers and retries. Workflows cannot raise them.
 
 Parallel jobs each get their own allowance. Size the worker for their combined load plus Git, act and Docker. Disk usage and total worker memory are separate concerns. [Verify the effective limits](PRODUCTION.md#check-default-job-isolation) on your Docker host before use.
 

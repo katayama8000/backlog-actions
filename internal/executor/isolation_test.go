@@ -49,8 +49,8 @@ jobs:
           cd /sys/fs/cgroup
           cat cpu.max memory.max memory.swap.max
           read -r quota period < cpu.max
-          test "$quota" = "$period"
-          test "$(cat memory.max)" = 1073741824
+          test "$quota" = "$((2 * period))"
+          test "$(cat memory.max)" = 2147483648
           test "$(cat memory.swap.max)" = 0
       - run: |
           set -eu

@@ -103,7 +103,7 @@ func runFile(ctx context.Context, dir, workflow, kind, event string, output io.W
 	cmd := exec.CommandContext(ctx, "act", kind, "-W", workflow, "--eventpath", event,
 		"-P", "ubuntu-latest=node:26.15.1-trixie-slim",
 		"--env-file", os.DevNull, "--secret-file", os.DevNull, "--var-file", os.DevNull, "--input-file", os.DevNull,
-		"--container-options=--cpus=1 --memory=1g --memory-swap=1g",
+		"--container-options=--cpus=2 --memory=2g --memory-swap=2g",
 		"--network=none", "--container-daemon-socket=-", "--pull=false", "--rm")
 	cmd.Dir = dir
 	cmd.Stdout, cmd.Stderr = output, output
