@@ -48,3 +48,15 @@ The current command runs a push workflow using a slim Node image for `ubuntu-lat
 ## First release decision
 
 Start with a single trusted project on dedicated infrastructure. Require demonstrated isolation, access checks and recovery before adding teams. Expand repository access explicitly after reviewing who can change workflows. Keep automatic deployments and production credentials out of the pilot.
+
+## Check default job isolation
+
+On a disposable test host with Go, act and Docker, run the following from the repository root. If your Docker client uses a named context, set DOCKER_HOST to its local Unix socket before starting the test. The test uses a temporary home directory.
+
+```sh
+TEST_ACT=1 go test -count=1 -v ./internal/executor -run '^TestJobIsolation$'
+```
+
+The test runs a fixed push workflow through the executor. It reads a control file from checkout and checks that a dummy SSH key, a worker token file, a sibling workspace marker and common Docker sockets are absent at the tested paths. It also checks that worker token variables, SSH_AUTH_SOCK and DOCKER_HOST are empty inside the job.
+
+This passed locally on OrbStack with Docker Engine 29.8.2 and act 0.2.99. It covers the default job configuration only. It does not exercise the deployed Compose worker, enforce restrictions on workflow options, test network access or verify cleanup after interruption. Repeat on the target worker VM and complete the [pilot checks](ROADMAP.md#3-verify-isolation-before-the-customer-pilot) before onboarding customers. Continue to require trusted code.
