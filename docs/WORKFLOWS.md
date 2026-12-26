@@ -28,7 +28,52 @@ jobs:
 
 Python projects can use `python -m pip install -r requirements.txt`. Go projects can use `go mod download` and `go test ./...`. For public APIs, use `curl -fsSL https://example.com/` in a run step. Network access depends on the worker infrastructure. Workflows cannot enable it themselves. The following restrictions apply in both modes.
 
-Use `runs-on: ubuntu-latest`, shell `run` steps and optionally plain `uses: actions/checkout@v4` for the local checkout. The executor rejects unsupported fields before launching the matching file, including custom containers, services, reusable workflows, action inputs and strategy matrices. Other actions and a repository-root `.actrc` are rejected. Automatic act loading of `.env`, `.secrets`, `.vars` and `.input` is disabled. Files committed to the checkout can still be read by steps. Keep secrets out of Git.
+Use `runs-on: ubuntu-latest`, shell `run` steps and optionally plain `uses: actions/checkout@v4` for the local checkout. The executor rejects unsupported fields before launching the matching file, including custom containers, services, reusable workflows and strategy matrices. Unapproved actions and a repository-root `.actrc` are rejected. Automatic act loading of `.env`, `.secrets`, `.vars` and `.input` is disabled. Files committed to the checkout can still be read by steps. Keep secrets out of Git.
+
+## Approved JavaScript actions
+
+External actions are disabled by default. On a trusted [bridge worker](../deploy/compose/README.md#job-networking), an administrator can set [JOB_ACTIONS](../deploy/compose/README.md#optional-github-actions) to `actions/*` to allow supported actions from that account. For example:
+
+```yaml
+on: push
+jobs:
+  tools:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.2'
+          cache: false
+      - run: node -v && python -V && go version
+```
+
+The examples use tags for readability. A tag can point to different code on a later run. Check the resolved commit in the log. To pin a version, use the exact same reference in both places:
+
+- Worker setting: `JOB_ACTIONS=actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020`
+- Workflow step: `- uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020`
+
+With this single pin the full example above is rejected. Even `actions/setup-node@v4` does not match a SHA rule. Use scalar inputs under `with`. Plain checkout continues to use the verified Backlog commit.
+
+Only public, repository-root JavaScript actions declaring `node20` or `node24` are accepted. act uses the job image's Node runtime. Docker actions, reusable workflows, composite or nested actions, action subdirectories, GitHub tokens and GitHub-hosted caches are outside this feature. Actions that use GitHub APIs, require specific operating systems or assume hosted runner tools can fail. Tool downloads depend on network policy and available builds for the worker architecture.
+
+## Troubleshoot a blocked action
+
+Look for the workflow filename and the action reference in the run log. With an owner rule such as `actions/*`, a SHA must match a current tag exactly. Even a previously successful retry can fail if a tag moved or was deleted.
+
+| Message in the log | What to do |
+| --- | --- |
+| `no current tag` | Check the repository's tags. Use the full commit SHA of a published tag. If you need the original untagged commit, ask the worker administrator to review that exact `owner/repo@SHA` and add it to `JOB_ACTIONS`. |
+| `could not list tags` | Check the repository name and retry. If it persists, ask the administrator to check GitHub connectivity from the worker. The worker could not establish whether the commit is tagged. |
+| `is not approved` | Check the owner, repository and exact version against the worker policy. A tag does not match a rule pinned to a SHA. |
+| `worker is offline` | Use a shell step with tools available in the image, or request an approved bridge worker. |
+| `cannot download` | Confirm the repository is public and the tag or commit exists. Branch names are unsupported. |
 
 ## Multiple workflow files
 

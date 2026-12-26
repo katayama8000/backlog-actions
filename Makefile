@@ -51,4 +51,4 @@ $(addsuffix -down,$(ROLES)): %-down:
 
 .PHONY: runner-build
 runner-build:
-	docker build -t offline.invalid/backlog-actions-tools:2 - < $(DEPLOY)/runner.Dockerfile
+	docker build -t offline.invalid/backlog-actions-tools:3 - < $(DEPLOY)/runner.Dockerfile

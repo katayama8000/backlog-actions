@@ -54,4 +54,4 @@ jobs:
       - name: Verify downloads on the Docker bridge
         run: |
           make runner-build
-          TEST_BRIDGE=1 go test -count=1 -v ./internal/executor -run '^TestBridgeJobs$'
+          TEST_BRIDGE=1 go test -count=1 -v ./internal/executor -run '^Test(BridgeJobs|SetupActions)$'

@@ -11,7 +11,21 @@ backlog-actions is a self-hosted CI tool for Backlog Git. When you push code, it
 >
 > **Jobs run offline by default.** With `JOB_NETWORK=bridge`, workflows and package install scripts can send data outside your network and may reach the Docker host, internal services and cloud credentials via instance metadata. Keep `none` unless you have [verified firewall rules on the worker](deploy/compose/README.md#job-networking).
 
-See [supported workflows](docs/WORKFLOWS.md#supported-workflows) before upgrading.
+## Who can supply actions?
+
+The worker administrator sets `JOB_ACTIONS` in `deploy/compose/worker.env`. External actions require `JOB_NETWORK=bridge`. Plain `actions/checkout@v4` uses the local Backlog checkout in every mode.
+
+| Setting | What a workflow can run |
+| --- | --- |
+| `JOB_ACTIONS=none` (default) | No external actions. Shell steps still work. |
+| `JOB_ACTIONS=owner/repo@<full SHA>` | Only the specified commit of that action. |
+| `JOB_ACTIONS=actions/*` | Supported actions from `actions` using a published tag or a commit directly pointed to by a current tag. |
+| `JOB_ACTIONS=*` | Supported actions from **any public owner**, including untagged commits. |
+
+> [!WARNING]
+> External actions can read your source and send data out. Tags such as `@v4` can change between runs. Prefer a reviewed commit SHA. Only public JavaScript actions meeting the [workflow requirements](docs/WORKFLOWS.md#approved-javascript-actions) are supported, even with `*`.
+
+[Troubleshoot a blocked action](docs/WORKFLOWS.md#troubleshoot-a-blocked-action) · [Configure the worker](deploy/compose/README.md#optional-github-actions) · [See workflow examples](docs/WORKFLOWS.md#supported-workflows)
 
 ## Demo
 

@@ -8,6 +8,7 @@ services:
     command: ["worker", "${SERVER_URL:?Set SERVER_URL}"]
     environment:
       WORKER_TOKEN_FILE: /run/secrets/worker_token
+      JOB_ACTIONS: ${JOB_ACTIONS:-none}
       JOB_NETWORK: ${JOB_NETWORK:-none}
     secrets: [worker_token]
     group_add: ["${DOCKER_GID:?Set DOCKER_GID}"]

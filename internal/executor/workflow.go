@@ -101,19 +101,36 @@ func jobRuntime() (image, network string, err error) {
 	case "", "none":
 		return "node:26.15.1-trixie-slim", "none", nil
 	case "bridge":
-		return "offline.invalid/backlog-actions-tools:2", "bridge", nil
+		return "offline.invalid/backlog-actions-tools:3", "bridge", nil
 	default:
 		return "", "", errors.New("JOB_NETWORK must be none or bridge")
 	}
 }
 
 func runFile(ctx context.Context, dir, workflow, kind, event string, output io.Writer) error {
-	if err := validateOfflineWorkflow(dir, workflow); err != nil {
-		return fmt.Errorf("%s: %w", workflow, err)
-	}
 	image, network, err := jobRuntime()
 	if err != nil {
 		return err
+	}
+	refs := map[string]actionSource{}
+	if err := validateWorkflow(dir, workflow, network, refs); err != nil {
+		return fmt.Errorf("%s: %w", workflow, err)
+	}
+	var args []string
+	if len(refs) > 0 {
+		root, err := os.MkdirTemp("", "backlog-actions-refs-")
+		if err != nil {
+			return err
+		}
+		defer os.RemoveAll(root)
+		root, err = filepath.EvalSymlinks(root)
+		if err != nil {
+			return err
+		}
+		args, err = stageActions(ctx, root, refs, output)
+		if err != nil {
+			return fmt.Errorf("%s: %w", workflow, err)
+		}
 	}
 	if network == "bridge" {
 		fmt.Fprintln(output, "WARNING: JOB_NETWORK=bridge enables outbound traffic. Jobs may reach internal services and cloud metadata. Enforce access restrictions on the worker host.")
@@ -123,6 +140,11 @@ func runFile(ctx context.Context, dir, workflow, kind, event string, output io.W
 		"--env-file", os.DevNull, "--secret-file", os.DevNull, "--var-file", os.DevNull, "--input-file", os.DevNull,
 		"--container-options=--cpus=2 --memory=2g --memory-swap=2g",
 		"--network="+network, "--container-daemon-socket=-", "--pull=false", "--rm")
+	cmd.Args = append(cmd.Args, args...)
+	if len(refs) > 0 {
+		cmd.Args = append(cmd.Args, "--no-cache-server")
+		cmd.Env = append(os.Environ(), "GITHUB_TOKEN=", "GH_TOKEN=")
+	}
 	cmd.Dir = dir
 	cmd.Stdout, cmd.Stderr = output, output
 	err = cmd.Run()
