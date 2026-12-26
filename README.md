@@ -11,7 +11,7 @@ backlog-actions is a self-hosted CI tool for Backlog Git. When you push code, it
 >
 > **Jobs run offline by default.** With `JOB_NETWORK=bridge`, workflows and package install scripts can send data outside your network and may reach the Docker host, internal services and cloud credentials via instance metadata. Keep `none` unless you have [verified firewall rules on the worker](deploy/compose/README.md#job-networking).
 
-See [supported workflows](docs/WORKFLOWS.md#supported-workflows) before upgrading.
+See [supported workflows](docs/WORKFLOWS.md#supported-workflows) and [optional setup actions for Node, Python and Go](docs/WORKFLOWS.md#approved-javascript-actions) before upgrading.
 
 ## Demo
 

@@ -32,7 +32,7 @@ The webhook token is in the URL. It can leak through access logs. Matching the c
 
 ## 4. A workflow behaves differently from GitHub Actions
 
-The current command runs a push workflow using a slim Node image for `ubuntu-latest`. The toolchain differs from a GitHub-hosted runner. [act documents compatibility gaps](https://nektosact.com/not_supported.html), including ignored concurrency and job permissions. The five-minute Go timeout covers the whole build. The dashboard also depends on text markers in act output.
+Offline jobs use a slim Node image for `ubuntu-latest`. Bridge jobs use an Ubuntu 24.04 tools image. [Approved JavaScript actions](WORKFLOWS.md#approved-javascript-actions) require the worker to fetch code from GitHub. The toolchain differs from a GitHub-hosted runner. [act documents compatibility gaps](https://nektosact.com/not_supported.html), including ignored concurrency and job permissions. The five-minute Go timeout covers the whole build. The dashboard also depends on text markers in act output.
 
 - Publish a tested subset of workflow syntax and runner images. Reject unsupported controls that users might rely on for safety. Pin and test runner upgrades.
 - **Release test** — Run representative customer workflows against proposed versions. Check failure, timeout, cleanup and log display. Keep the original log readable when grouping fails.

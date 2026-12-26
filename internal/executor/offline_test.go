@@ -37,7 +37,7 @@ func TestOfflinePolicy(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if err := validateOfflineWorkflow(dir, "ci.yml"); (err == nil) != tc.allowed {
+			if err := validateWorkflow(dir, "ci.yml", "none", map[string]string{}); (err == nil) != tc.allowed {
 				t.Fatalf("allowed=%t, error=%v", tc.allowed, err)
 			}
 		})

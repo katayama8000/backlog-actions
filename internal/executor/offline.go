@@ -11,8 +11,8 @@ import (
 )
 
 // Keep the supported execution surface explicit. Services, reusable workflows,
-// custom containers and actions may start processes outside the offline job.
-type offlineWorkflow struct {
+// custom containers and actions may start processes outside the job.
+type supportedWorkflow struct {
 	Name string
 	On   yaml.Node
 	Env  map[string]string
@@ -28,6 +28,7 @@ type offlineWorkflow struct {
 			If               string
 			Env              map[string]string
 			Uses             string
+			With             map[string]string
 			Run              string
 			Shell            string
 			WorkingDirectory string `yaml:"working-directory"`
@@ -36,10 +37,14 @@ type offlineWorkflow struct {
 	}
 }
 
-func validateOfflineWorkflow(dir, file string) error {
+func validateWorkflow(dir, file, network string, refs map[string]string) error {
+	allowed, err := allowedActions(os.Getenv("JOB_ACTIONS"))
+	if err != nil {
+		return err
+	}
 	// act reads repository-level flags before it starts any containers.
 	if _, err := os.Lstat(filepath.Join(dir, ".actrc")); !os.IsNotExist(err) {
-		return errors.New("offline jobs require a checkout without .actrc")
+		return errors.New("jobs require a checkout without .actrc")
 	}
 	f, err := os.Open(filepath.Join(dir, file))
 	if err != nil {
@@ -48,25 +53,29 @@ func validateOfflineWorkflow(dir, file string) error {
 	defer f.Close()
 	dec := yaml.NewDecoder(f)
 	dec.KnownFields(true)
-	var wf offlineWorkflow
+	var wf supportedWorkflow
 	if err := dec.Decode(&wf); err != nil {
-		return fmt.Errorf("unsupported offline workflow: %w", err)
+		return fmt.Errorf("unsupported workflow: %w", err)
 	}
 	if dec.Decode(new(yaml.Node)) != io.EOF {
 		return errors.New("expected a single workflow document")
 	}
 	if len(wf.Jobs) == 0 {
-		return errors.New("offline workflow requires jobs")
+		return errors.New("workflow requires jobs")
 	}
 	for id, job := range wf.Jobs {
 		if job.RunsOn != "ubuntu-latest" || len(job.Steps) == 0 {
-			return fmt.Errorf("offline job %q requires ubuntu-latest and steps", id)
+			return fmt.Errorf("job %q requires ubuntu-latest and steps", id)
 		}
 		for i, step := range job.Steps {
-			if (step.Uses == "" && step.Run != "") || (step.Uses == "actions/checkout@v4" && step.Run == "") {
+			if step.With == nil && ((step.Uses == "" && step.Run != "") || (step.Uses == "actions/checkout@v4" && step.Run == "")) {
 				continue
 			}
-			return fmt.Errorf("offline job %q step %d requires run or actions/checkout@v4", id, i+1)
+			sha, ok := allowed[step.Uses]
+			if !ok || step.Run != "" || network != "bridge" {
+				return fmt.Errorf("job %q step %d: expected run, plain actions/checkout@v4 or an approved bridge action (JOB_ACTIONS)", id, i+1)
+			}
+			refs[step.Uses] = sha
 		}
 	}
 	return nil

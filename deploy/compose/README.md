@@ -107,3 +107,13 @@ The worker accepts two values for `JOB_NETWORK`. The default, `none`, uses the s
 5. To revert, drain running jobs, set `JOB_NETWORK=none` and restart the worker. Running containers retain their original network.
 
 Both modes keep the job CPU and memory limits and disable the default Docker socket mount. The worker itself still needs Docker, checkout and API access.
+
+## Optional GitHub Actions
+
+**External actions can read the checkout, change later steps and send data over the worker network.** Only approve code you trust for every project on this worker. Never put secrets in inputs or workflow files. The operator must review the action, bundled dependencies and any runtime downloads. Pinning the action does not pin downloaded tools.
+
+1. Follow the [bridge setup](#job-networking). Rebuild the tools image with `make runner-build` when upgrading. The bridge image now uses Ubuntu 24.04 with Node, Python and Go.
+2. Set `JOB_ACTIONS=setup` in `deploy/compose/worker.env` to allow `actions/setup-node@v4`, `actions/setup-python@v5` and `actions/setup-go@v5` at pinned commits. To approve individual public JavaScript actions, use a comma-separated list of exact `owner/repo@<40-character-lowercase-SHA>` entries. These can be combined with `setup`. No wildcards or arbitrary tags.
+3. Run `make worker-up`. For native execution set the variables on the executor. Leave `JOB_ACTIONS` empty to disable external actions. Offline mode rejects them even with approval.
+
+The worker fetches each referenced commit from GitHub over HTTPS into temporary storage for the workflow, checks the JavaScript metadata and passes the local copy to act. This fetch runs on the worker outside the job network. The job itself downloads tools through the bridge. Account for both paths in firewall rules. Workflow logs record the selected commit. No private GitHub credentials are required.

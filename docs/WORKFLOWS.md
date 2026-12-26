@@ -28,7 +28,35 @@ jobs:
 
 Python projects can use `python -m pip install -r requirements.txt`. Go projects can use `go mod download` and `go test ./...`. For public APIs, use `curl -fsSL https://example.com/` in a run step. Network access depends on the worker infrastructure. Workflows cannot enable it themselves. The following restrictions apply in both modes.
 
-Use `runs-on: ubuntu-latest`, shell `run` steps and optionally plain `uses: actions/checkout@v4` for the local checkout. The executor rejects unsupported fields before launching the matching file, including custom containers, services, reusable workflows, action inputs and strategy matrices. Other actions and a repository-root `.actrc` are rejected. Automatic act loading of `.env`, `.secrets`, `.vars` and `.input` is disabled. Files committed to the checkout can still be read by steps. Keep secrets out of Git.
+Use `runs-on: ubuntu-latest`, shell `run` steps and optionally plain `uses: actions/checkout@v4` for the local checkout. The executor rejects unsupported fields before launching the matching file, including custom containers, services, reusable workflows and strategy matrices. Unapproved actions and a repository-root `.actrc` are rejected. Automatic act loading of `.env`, `.secrets`, `.vars` and `.input` is disabled. Files committed to the checkout can still be read by steps. Keep secrets out of Git.
+
+## Approved JavaScript actions
+
+External actions are disabled by default. On a trusted [bridge worker](../deploy/compose/README.md#job-networking), an administrator can enable the three setup actions together with `JOB_ACTIONS=setup`. For example:
+
+```yaml
+on: push
+jobs:
+  tools:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.2'
+          cache: false
+      - run: node -v && python -V && go version
+```
+
+The setup aliases resolve to [fixed commits](../internal/executor/actions.go). Upstream tag changes do not update them. For another approved JavaScript action use the exact `owner/repo@<40-character-commit-SHA>` configured by the operator. Use scalar inputs under `with`. Plain checkout continues to use the verified Backlog commit.
+
+Only public, repository-root JavaScript actions declaring `node20` or `node24` are accepted. act uses the job image's Node runtime. Docker actions, reusable workflows, composite or nested actions, action subdirectories, GitHub tokens and GitHub-hosted caches are outside this feature. Actions that use GitHub APIs, require specific operating systems or assume hosted runner tools can fail. Tool downloads depend on network policy and available builds for the worker architecture.
 
 ## Multiple workflow files
 
