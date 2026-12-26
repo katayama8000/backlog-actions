@@ -4,6 +4,12 @@
 
 Start with a [local workflow](LOCAL.md#run-a-local-workflow). For automatic builds, [configure a project webhook](BACKLOG.md#trigger-a-trusted-build-from-a-project-webhook) and set `WEBHOOK_TOKEN` before using the examples below. Run commands from the repository root.
 
+## Offline jobs
+
+Job containers have loopback only. Bring dependencies in the checkout or use tools already installed in the runner image. Registry downloads, external APIs, network databases and services on the worker host are unavailable during steps. Git checkout and Docker image acquisition still require worker access.
+
+Use `runs-on: ubuntu-latest`, shell `run` steps and optionally plain `uses: actions/checkout@v4` for the local checkout. The executor rejects unsupported fields before launching the matching file, including custom containers, services, reusable workflows, action inputs and strategy matrices. Other actions and a repository-root `.actrc` are rejected. Automatic act loading of `.env`, `.secrets`, `.vars` and `.input` is disabled. Files committed to the checkout can still be read by steps. Keep secrets out of Git.
+
 ## Multiple workflow files
 
 Place trusted push workflows directly in `.backlog/workflows/`. For example:

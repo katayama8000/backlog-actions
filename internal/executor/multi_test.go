@@ -16,7 +16,7 @@ func TestMultipleWorkflows(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(dir, workflowDir), 0700); err != nil {
 		t.Fatal(err)
 	}
-	const yaml = `name: Hello
+	const yaml = `name: MultipleWorkflows
 on: push
 jobs:
   hello:

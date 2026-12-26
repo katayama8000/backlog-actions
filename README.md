@@ -9,6 +9,8 @@ backlog-actions is a self-hosted CI tool for Backlog Git. When you push code, it
 > [!WARNING]
 > Use a dedicated test machine and trusted code only. Workflows and dependencies can execute arbitrary commands. The worker controls its Docker host. Keep production credentials off the machine. The demo webhook and dashboard have no built-in authentication. Keep them private. Read the [production risks](docs/PRODUCTION.md) before testing.
 
+**Jobs run offline.** Network downloads and third-party actions are unavailable. See [supported offline workflows](docs/WORKFLOWS.md#offline-jobs) before upgrading.
+
 ## Demo
 
 ![Backlog Git push results in the dashboard, from the run list to individual step logs](docs/images/demo.gif)
