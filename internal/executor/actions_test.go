@@ -15,7 +15,7 @@ func TestSetupActions(t *testing.T) {
 		t.Skip("requires act, make runner-build and internet access")
 	}
 	dir := t.TempDir()
-	t.Setenv("JOB_ACTIONS", "setup")
+	t.Setenv("JOB_ACTIONS", "actions/*")
 	t.Setenv("JOB_NETWORK", "bridge")
 	const workflow = `name: Tools
 on: push
@@ -53,6 +53,24 @@ jobs:
 	if err := runWorkflows(ctx, dir, "main", strings.Repeat("a", 40), &logs, nil); err != nil || !strings.Contains(logs.String(), "| tools-ok") {
 		t.Fatalf("%v\n%s", err, logs.String())
 	}
+	if !strings.Contains(logs.String(), "WARNING: Action tags can move") {
+		t.Fatal("missing tag warning")
+	}
+	for _, ref := range []string{"actions/setup-node@v4", "actions/setup-python@v5", "actions/setup-go@v5"} {
+		_, tail, found := strings.Cut(logs.String(), "Using "+ref+" at ")
+		sha, _, _ := strings.Cut(tail, "\n")
+		if !found || !commitSHA.MatchString(sha) {
+			t.Errorf("missing resolved commit for %s", ref)
+		}
+	}
+}
+
+func TestInvalidRules(t *testing.T) {
+	for _, config := range []string{"setup", "none,*", "*,example/*", "actions/*,", "actions/checkout@" + strings.Repeat("a", 40), "actions/**", "example/tool@v1"} {
+		if _, err := allowedActions(config); err == nil {
+			t.Errorf("accepted %q", config)
+		}
+	}
 }
 
 func TestActionPolicy(t *testing.T) {
@@ -61,14 +79,26 @@ func TestActionPolicy(t *testing.T) {
 	custom := "example/tool@" + sha
 	for _, test := range []struct{ name, config, network, ref, pin string }{
 		{"disabled", "", "bridge", "actions/setup-node@v4", ""},
-		{"offline", "setup", "none", "actions/setup-node@v4", ""},
-		{"preset", "setup", "bridge", "actions/setup-node@v4", setupActions["actions/setup-node@v4"]},
+		{"offline", "*", "none", "actions/setup-node@v4", ""},
+		{"owner", "actions/*", "bridge", "actions/setup-node@v4", "refs/tags/v4"},
+		{"none", "none", "bridge", custom, ""},
+		{"all", "*", "bridge", "example/tool@v1.2.3", "refs/tags/v1.2.3"},
+		{"all-sha", "*", "bridge", custom, sha},
+		{"lookalike", "actions/*", "bridge", "actions-other/tool@v1", ""},
+		{"multiple", "actions/*, example/*", "bridge", custom, sha},
+		{"mixed", "actions/*," + custom, "bridge", custom, sha},
+		{"no-checkout-override", "*", "bridge", "actions/checkout@v3", ""},
+		{"no-inputs-for-local-checkout", "*", "bridge", "actions/checkout@v4", ""},
+		{"invalid-ref", "*", "bridge", "example/tool@-main", ""},
+		{"no-expression", "*", "bridge", "example/tool@${{ env.TAG }}", ""},
 		{"pinned", custom, "bridge", custom, sha},
+		{"tag-cannot-match-pin", custom, "bridge", "example/tool@v1", ""},
+		{"different-commit", custom, "bridge", "example/tool@" + strings.Repeat("b", 40), ""},
 		{"other-repo", custom, "bridge", "other/tool@" + sha, ""},
-		{"other-version", "setup", "bridge", "actions/setup-node@main", ""},
+		{"other-version", custom, "bridge", "actions/setup-node@main", ""},
 		{"mutable", "example/tool@main", "bridge", "example/tool@main", ""},
-		{"local", "setup", "bridge", "./example", ""},
-		{"nested", "setup", "bridge", "actions/setup-go/sub@v5", ""},
+		{"local", "*", "bridge", "./example", ""},
+		{"nested", "*", "bridge", "actions/setup-go/sub@v5", ""},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Setenv("JOB_ACTIONS", test.config)

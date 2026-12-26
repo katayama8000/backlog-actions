@@ -13,35 +13,55 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// Aliases are resolved here, never by fetching a movable tag.
-var setupActions = map[string]string{
-	"actions/setup-node@v4":   "49933ea5288caeca8642d1e84afbd3f7d6820020",
-	"actions/setup-go@v5":     "40f1582b2485089dde7abd97c1529aa768e1baff",
-	"actions/setup-python@v5": "a26af69be951a213d495a4c3e4e4022e16d87065",
+var (
+	ownerRule = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]*/\*$`)
+	actionRef = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_][A-Za-z0-9_.-]*@[A-Za-z0-9_][A-Za-z0-9_.+-]*$`)
+	commitSHA = regexp.MustCompile(`^[a-f0-9]{40}$`)
+)
+
+type actionPolicy map[string]bool
+
+func validAction(ref string) bool {
+	repo, version, _ := strings.Cut(ref, "@")
+	return actionRef.MatchString(ref) && !strings.EqualFold(repo, "actions/checkout") &&
+		!strings.HasSuffix(strings.ToLower(repo), ".git") && !strings.Contains(version, "..") &&
+		!strings.HasSuffix(version, ".") && !strings.HasSuffix(version, ".lock")
 }
 
-var pinnedAction = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_][A-Za-z0-9_.-]*@[a-f0-9]{40}$`)
-
-func allowedActions(config string) (map[string]string, error) {
-	allowed := map[string]string{}
-	if config == "" {
-		return allowed, nil
+func allowedActions(config string) (actionPolicy, error) {
+	rules := actionPolicy{}
+	config = strings.TrimSpace(config)
+	switch config {
+	case "", "none":
+		return rules, nil
+	case "*":
+		return actionPolicy{"*": true}, nil
 	}
 	for _, item := range strings.Split(config, ",") {
 		item = strings.TrimSpace(item)
-		if item == "setup" {
-			for ref, sha := range setupActions {
-				allowed[ref] = sha
-			}
-			continue
-		}
-		if !pinnedAction.MatchString(item) || strings.HasPrefix(strings.ToLower(item), "actions/checkout@") {
-			return nil, fmt.Errorf("JOB_ACTIONS requires setup or owner/repo@<40-character SHA>")
-		}
 		_, sha, _ := strings.Cut(item, "@")
-		allowed[item] = sha
+		if !ownerRule.MatchString(item) && !(validAction(item) && commitSHA.MatchString(sha)) {
+			return nil, fmt.Errorf("JOB_ACTIONS must be none, * or a list of owner/* and owner/repo@<40-character SHA> rules")
+		}
+		rules[item] = true
 	}
-	return allowed, nil
+	return rules, nil
+}
+
+// Resolve tags only under refs/tags so a missing tag never falls back to a branch.
+func (rules actionPolicy) source(ref string) (string, bool) {
+	if !validAction(ref) {
+		return "", false
+	}
+	owner, _, _ := strings.Cut(ref, "/")
+	if !rules["*"] && !rules[owner+"/*"] && !rules[ref] {
+		return "", false
+	}
+	_, version, _ := strings.Cut(ref, "@")
+	if commitSHA.MatchString(version) {
+		return version, true
+	}
+	return "refs/tags/" + version, true
 }
 
 func checkAction(dir string) error {
@@ -104,29 +124,43 @@ func checkAction(dir string) error {
 // execute action code on the worker or share a writable cache across jobs.
 func stageActions(ctx context.Context, root string, refs map[string]string, out io.Writer) ([]string, error) {
 	var args []string
-	for ref, sha := range refs {
+	for ref, source := range refs {
 		repo, _, _ := strings.Cut(ref, "@")
-		dir := filepath.Join(root, strings.ReplaceAll(repo, "/", "@")+"-"+sha)
-		if _, err := os.Stat(dir); os.IsNotExist(err) {
-			if err := os.Mkdir(dir, 0700); err != nil {
-				return nil, err
+		dir, err := os.MkdirTemp(root, "action-")
+		if err != nil {
+			return nil, err
+		}
+		git := func(params ...string) (string, error) {
+			cmd := exec.CommandContext(ctx, "git", append([]string{"-c", "http.followRedirects=false"}, params...)...)
+			cmd.Dir = dir
+			cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
+			data, err := cmd.Output()
+			if err != nil {
+				return "", fmt.Errorf("prepare %s: git %s failed: %w", ref, params[0], err)
 			}
-			commands := [][]string{
-				{"init", "-q"},
-				{"-c", "http.followRedirects=false", "fetch", "--depth=1", "--no-tags", "https://github.com/" + repo + ".git", sha},
-				{"checkout", "--detach", sha},
-			}
-			for _, params := range commands {
-				cmd := exec.CommandContext(ctx, "git", params...)
-				cmd.Dir = dir
-				cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
-				if err := cmd.Run(); err != nil {
-					return nil, fmt.Errorf("prepare %s at %s: git failed: %w", ref, sha, err)
-				}
-			}
-			if err := checkAction(dir); err != nil {
-				return nil, fmt.Errorf("%s: %w", ref, err)
-			}
+			return strings.TrimSpace(string(data)), nil
+		}
+		if _, err := git("init", "-q"); err != nil {
+			return nil, err
+		}
+		if _, err := git("fetch", "--depth=1", "--no-tags", "--no-recurse-submodules", "https://github.com/"+repo+".git", source); err != nil {
+			return nil, err
+		}
+		sha, err := git("rev-parse", "--verify", "FETCH_HEAD^{commit}")
+		if err != nil {
+			return nil, err
+		}
+		if !commitSHA.MatchString(sha) || (commitSHA.MatchString(source) && sha != source) {
+			return nil, fmt.Errorf("unexpected commit for %s", ref)
+		}
+		if _, err := git("checkout", "--detach", sha); err != nil {
+			return nil, err
+		}
+		if err := checkAction(dir); err != nil {
+			return nil, fmt.Errorf("%s: %w", ref, err)
+		}
+		if source != sha {
+			fmt.Fprintln(out, "WARNING: Action tags can move. Use a full commit SHA for repeatable runs.")
 		}
 		fmt.Fprintf(out, "Using %s at %s\n", ref, sha)
 		args = append(args, "--local-repository", ref+"="+dir)

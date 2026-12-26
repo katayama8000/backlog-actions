@@ -71,11 +71,11 @@ func validateWorkflow(dir, file, network string, refs map[string]string) error {
 			if step.With == nil && ((step.Uses == "" && step.Run != "") || (step.Uses == "actions/checkout@v4" && step.Run == "")) {
 				continue
 			}
-			sha, ok := allowed[step.Uses]
+			source, ok := allowed.source(step.Uses)
 			if !ok || step.Run != "" || network != "bridge" {
 				return fmt.Errorf("job %q step %d: expected run, plain actions/checkout@v4 or an approved bridge action (JOB_ACTIONS)", id, i+1)
 			}
-			refs[step.Uses] = sha
+			refs[step.Uses] = source
 		}
 	}
 	return nil

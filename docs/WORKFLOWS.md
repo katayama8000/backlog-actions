@@ -32,7 +32,7 @@ Use `runs-on: ubuntu-latest`, shell `run` steps and optionally plain `uses: acti
 
 ## Approved JavaScript actions
 
-External actions are disabled by default. On a trusted [bridge worker](../deploy/compose/README.md#job-networking), an administrator can enable the three setup actions together with `JOB_ACTIONS=setup`. For example:
+External actions are disabled by default. On a trusted [bridge worker](../deploy/compose/README.md#job-networking), an administrator can set [JOB_ACTIONS](../deploy/compose/README.md#optional-github-actions) to `actions/*` to allow supported actions from that account. For example:
 
 ```yaml
 on: push
@@ -54,7 +54,12 @@ jobs:
       - run: node -v && python -V && go version
 ```
 
-The setup aliases resolve to [fixed commits](../internal/executor/actions.go). Upstream tag changes do not update them. For another approved JavaScript action use the exact `owner/repo@<40-character-commit-SHA>` configured by the operator. Use scalar inputs under `with`. Plain checkout continues to use the verified Backlog commit.
+The examples use tags for readability. A tag can point to different code on a later run. Check the resolved commit in the log. To pin a version, use the exact same reference in both places:
+
+- Worker setting: `JOB_ACTIONS=actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020`
+- Workflow step: `- uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020`
+
+With this single pin the full example above is rejected. Even `actions/setup-node@v4` does not match a SHA rule. Use scalar inputs under `with`. Plain checkout continues to use the verified Backlog commit.
 
 Only public, repository-root JavaScript actions declaring `node20` or `node24` are accepted. act uses the job image's Node runtime. Docker actions, reusable workflows, composite or nested actions, action subdirectories, GitHub tokens and GitHub-hosted caches are outside this feature. Actions that use GitHub APIs, require specific operating systems or assume hosted runner tools can fail. Tool downloads depend on network policy and available builds for the worker architecture.
 

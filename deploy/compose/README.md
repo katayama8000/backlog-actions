@@ -113,7 +113,18 @@ Both modes keep the job CPU and memory limits and disable the default Docker soc
 **External actions can read the checkout, change later steps and send data over the worker network.** Only approve code you trust for every project on this worker. Never put secrets in inputs or workflow files. The operator must review the action, bundled dependencies and any runtime downloads. Pinning the action does not pin downloaded tools.
 
 1. Follow the [bridge setup](#job-networking). Rebuild the tools image with `make runner-build` when upgrading. The bridge image now uses Ubuntu 24.04 with Node, Python and Go.
-2. Set `JOB_ACTIONS=setup` in `deploy/compose/worker.env` to allow `actions/setup-node@v4`, `actions/setup-python@v5` and `actions/setup-go@v5` at pinned commits. To approve individual public JavaScript actions, use a comma-separated list of exact `owner/repo@<40-character-lowercase-SHA>` entries. These can be combined with `setup`. No wildcards or arbitrary tags.
-3. Run `make worker-up`. For native execution set the variables on the executor. Leave `JOB_ACTIONS` empty to disable external actions. Offline mode rejects them even with approval.
+2. Edit `deploy/compose/worker.env`. Choose one policy below. Use `JOB_ACTIONS=none` (default) to keep external actions disabled.
+3. Run `make worker-up`. For native execution set the variables on the executor. Offline mode always rejects external actions. To revoke approval, drain active jobs, restore `none` and restart the worker.
+
+| Example policy | Effect |
+| --- | --- |
+| `JOB_ACTIONS=actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020` | Only that commit. Use the same full SHA in the workflow. |
+| `JOB_ACTIONS=actions/*` | Trust the entire `actions` account, including future supported actions. |
+| `JOB_ACTIONS=actions/*,example-org/*` | Trust both accounts. Replace the example with an owner you have reviewed. |
+| `JOB_ACTIONS=*` | Trust every public owner. Avoid on shared workers. |
+
+Use `*` or `none` alone. An empty setting also disables external actions. Lists can combine exact pins and owner rules. Any matching rule grants access, so adding a pin alongside a wildcard for the same owner does not narrow the wildcard. Use the same spelling and case in the workflow and policy. The earlier preview value `setup` has been removed. Replace it with reviewed pins or explicitly choose `actions/*` for broader access.
+
+Wildcard rules accept simple tag names or full lowercase commit SHAs. Tags can move, including before a retry. A missing tag never falls back to a branch. Branches, subdirectories and nested or Docker actions are unsupported. The `actions/checkout` name is reserved for the local Backlog checkout.
 
 The worker fetches each referenced commit from GitHub over HTTPS into temporary storage for the workflow, checks the JavaScript metadata and passes the local copy to act. This fetch runs on the worker outside the job network. The job itself downloads tools through the bridge. Account for both paths in firewall rules. Workflow logs record the selected commit. No private GitHub credentials are required.
